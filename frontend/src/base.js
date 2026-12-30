@@ -642,7 +642,7 @@ export class LightStudioBase extends LitElement {
     const p = this.gallery.byId[this.presetOn()];
     if (!p || active.dirty) return nothing;
     const group = this.gallery.groups.find((g) => g.presets.includes(p.id));
-    const from = group.id === "light_studio" ? this.T("Eigene Kreation", "Made for Light Studio") : this.de ? group.de : group.en;
+    const from = p.source === "light_studio" ? this.T("Eigene Kreation", "Made for Light Studio") : this.de ? group.de : group.en;
     return html`<div class="now"><span class="grow" style="flex-basis: 130px"><span class="strong" style="display: block">${this.presetName(p)}</span>
       <span class="small">${from}${p.day ? this.T(", Verlauf nachempfunden", ", course recreated") : ""}</span></span>
       <span class="dots" aria-hidden="true">${colorsOf(p).map((q) => html`<span style=${styleMap({ background: rgb(...q) })}></span>`)}</span>
@@ -660,7 +660,7 @@ export class LightStudioBase extends LitElement {
       const groups = this.galleryGroups();
       if (!groups.length) return html`<div class="muted">${this.T("Keine Szene mit diesem Namen gefunden.", "No scene with this name found.")}</div>`;
       return groups.map((g) => html`<div role="group" aria-label=${this.de ? g.de : g.en}>
-        <h3>${this.de ? g.de : g.en}<span>${g.id === "24_hours" ? this.T(" (Verlauf nachempfunden)", " (course recreated)") : g.id === "light_studio" ? this.T(" (eigene Szenen)", " (scenes of its own)") : ""}</span></h3>
+        <h3>${this.de ? g.de : g.en}<span>${g.id === "24_hours" ? this.T(" (Verlauf nachempfunden)", " (course recreated)") : ["light_studio", "celebrations"].includes(g.id) ? this.T(" (eigene Szenen)", " (scenes of its own)") : ""}</span></h3>
         <div class="tiles">${g.items.map((p) => this.tile(p, on === p.id))}</div></div>`);
     });
   }

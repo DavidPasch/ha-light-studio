@@ -127,7 +127,7 @@ async def test_remove_deletes_the_store(
 
 def test_gallery_is_complete() -> None:
     gallery = load_gallery()
-    assert len(gallery.presets) == 166
+    assert len(gallery.presets) == 182
     for preset in gallery.presets.values():
         assert preset.looks[0][0] == 0
         for _, look in preset.looks:

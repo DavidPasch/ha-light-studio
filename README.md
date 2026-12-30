@@ -4,7 +4,7 @@ Light scenes for every color lamp in Home Assistant, whatever its brand.
 
 ![Light Studio on the desktop: color wheel with the segments of a light strip, favorites and scene gallery](docs/desktop-dark.png)
 
-- **Gallery** with 166 scenes in 25 groups, 20 of them made for Light Studio
+- **Gallery** with 182 scenes in 26 groups, among them winter, Halloween and celebrations through the year. 36 are made for Light Studio
 - **Favorites for each room:** save what the lamps are showing, or give a gallery scene a star
 - **Gradient light strips:** each segment has its own color, in scenes, while colors wander and on the color wheel
 - **Wandering colors:** you set how often they change (2 seconds to 10 minutes) and how long they fade into each other. This runs in Home Assistant and goes on when the app is closed

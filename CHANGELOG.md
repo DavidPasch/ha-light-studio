@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.3.1 (2026-12-30)
+## 0.4.0 (2026-12-30)
+
+### Added
+- Gallery group "Celebrations" with 16 new scenes made for Light Studio, from New Year's Eve, carnival and Easter to Pride, Diwali and Advent
 
 ### Changed
 - Pictures of the description also show in the Marketplace, with a link that opens Light Studio there
