@@ -170,7 +170,8 @@ if (!customElements.get("lichtstudio-panel")) {
   window.customCards.push({
     type: "lichtstudio-card",
     name: "Lichtstudio",
-    description: "Szenen, wandernde Farben und Helligkeit eines Raums",
+    description: (document.documentElement.lang || navigator.language).startsWith("de") ? "Szenen, wandernde Farben und Helligkeit eines Raums"
+      : "Scenes, wandering colors and brightness of a room",
     preview: true,
     documentationURL: "https://github.com/DavidPasch/ha-lichtstudio",
   });
