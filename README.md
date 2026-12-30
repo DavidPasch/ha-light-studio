@@ -2,10 +2,7 @@
 
 Light scenes for every color lamp in Home Assistant, whatever its brand.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/desktop-dark.png">
-  <img alt="Light Studio on the desktop: color wheel with the segments of a light strip, favorites and scene gallery" src="docs/desktop-light.png">
-</picture>
+![Light Studio on the desktop: color wheel with the segments of a light strip, favorites and scene gallery](docs/desktop-dark.png)
 
 - **Gallery** with 146 scenes known from Hue in 24 groups, plus 20 of its own
 - **Favorites for each room:** save what the lamps are showing, or give a gallery scene a star
@@ -21,13 +18,13 @@ The pictures show example lamps. The interface is available in English and Germa
 
 ## Installation
 
-1. In the Marketplace of Home Assistant, choose "Add from link", enter the address of this repository and install Light Studio. Without the Marketplace, copy the folder `custom_components/light_studio` to `config/custom_components/`.
+1. [Open Light Studio in the Marketplace](https://my.home-assistant.io/redirect/hacs_repository/?owner=DavidPasch&repository=ha-light-studio&category=integration) of your Home Assistant and download it. You can also choose "Add from link" there and enter the address of this repository. Without the Marketplace, copy the folder `custom_components/light_studio` to `config/custom_components/`.
 2. Restart Home Assistant.
 3. Under Settings > Devices & services, add the integration **Light Studio** and choose your lamps.
 
 ## Card
 
-<img alt="Small card with the favorites of a room" src="docs/card.png" width="372">
+![Small card with the favorites of a room](docs/card.png)
 
 "Favorites only" gives you this small card. It shows the brightness and the favorites of the room, with nothing else to choose. "Show brightness" shows or hides the slider:
 
@@ -88,4 +85,4 @@ cd frontend && npm ci && npm test && npm run build
 
 ## License
 
-Apache License 2.0. Scene colors come from [hass-scene_presets](https://github.com/Hypfer/hass-scene_presets) by Sören Beye, see [NOTICE](NOTICE). Not connected to Philips or Signify.
+Apache License 2.0. Scene colors come from [hass-scene_presets](https://github.com/Hypfer/hass-scene_presets) by Sören Beye, see [NOTICE](NOTICE). Philips Hue is a trademark of Koninklijke Philips N.V. Light Studio is not made, endorsed or supported by Philips or Signify.

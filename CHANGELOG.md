@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 (2026-12-30)
+
+### Changed
+- Pictures of the description also show in the Marketplace, with a link that opens Light Studio there
+- NOTICE contains the full license text of Lit, which the interface is built with
+
+Nothing changes in how Light Studio works.
+
 ## 0.3.0 (2026-12-30)
 
 ### Changed
