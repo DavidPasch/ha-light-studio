@@ -2,7 +2,7 @@ activate:
   fields:
     scene:
       required: true
-      example: Savannen-Sonnenuntergang
+      example: Savanna sunset
       selector:
         text:
     area_id: &area
