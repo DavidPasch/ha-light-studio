@@ -114,13 +114,14 @@ class LichtstudioCard extends LichtstudioBase {
     const names = {
       area: de ? "Raum (leer: ganzes Haus)" : "Room (empty: whole home)",
       favorites_only: de ? "Nur Favoriten (kleine Karte, nichts weiter auswählbar)" : "Favorites only (small card, nothing else to choose)",
+      brightness: de ? "Helligkeit zeigen" : "Show brightness",
       own: de ? "Favoriten zeigen" : "Show favorites",
       wander: de ? "Wandernde Farben zeigen" : "Show wandering colors",
       gallery: de ? "Galerie zeigen" : "Show gallery",
     };
     const flag = (name) => ({ name, default: true, selector: { boolean: {} } });
     return {
-      schema: [{ name: "area", selector: { area: {} } }, { name: "favorites_only", selector: { boolean: {} } }, flag("own"), flag("wander"), flag("gallery")],
+      schema: [{ name: "area", selector: { area: {} } }, { name: "favorites_only", selector: { boolean: {} } }, flag("brightness"), flag("own"), flag("wander"), flag("gallery")],
       computeLabel: (field) => names[field.name],
     };
   }
@@ -131,7 +132,7 @@ class LichtstudioCard extends LichtstudioBase {
   }
 
   setConfig(config) {
-    this.config = { own: true, wander: true, gallery: true, ...config };
+    this.config = { brightness: true, own: true, wander: true, gallery: true, ...config };
     this.cat = config.group ?? "defaults";
     this.room = undefined;
   }
@@ -150,13 +151,13 @@ class LichtstudioCard extends LichtstudioBase {
 
   render() {
     if (!this.config) return nothing;
-    const { own, wander, gallery, favorites_only: only } = this.config;
+    const { brightness, own, wander, gallery, favorites_only: only } = this.config;
     if (!this.view || !this.gallery) return html`<ha-card>${this.waiting()}</ha-card>`;
     if (!this.here().length) {
       return html`<ha-card><h2>${this.roomName(this.room)}</h2><div class="muted">${this.T("Hier gibt es noch keine Lampen im Lichtstudio.", "No lamps in Lichtstudio here yet.")}</div></ha-card>`;
     }
-    if (only) return html`<ha-card>${this.roomHead("h2")}${this.favoritesOnly()}</ha-card>${this.toastBox()}`;
-    return html`<ha-card>${this.roomHead("h2")}${own ? this.ownScenes() : nothing}${wander ? this.wander() : nothing}
+    if (only) return html`<ha-card>${this.roomHead("h2", brightness)}${this.favoritesOnly()}</ha-card>${this.toastBox()}`;
+    return html`<ha-card>${this.roomHead("h2", brightness)}${own ? this.ownScenes() : nothing}${wander ? this.wander() : nothing}
       ${gallery ? this.galleryPart() : nothing}</ha-card>${this.toastBox()}${this.dialog()}`;
   }
 }

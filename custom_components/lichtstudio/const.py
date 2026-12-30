@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "lichtstudio"
-VERSION: Final = "0.2.0"
+VERSION: Final = "0.2.1"
 
 CONF_LAMPS: Final = "lamps"
 

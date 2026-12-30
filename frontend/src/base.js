@@ -393,7 +393,7 @@ export class LichtstudioBase extends LitElement {
     return `linear-gradient(90deg,${color} ${percent}%,var(--track) ${percent}%)`;
   }
 
-  roomHead(tag = "h1") {
+  roomHead(tag = "h1", brightness = true) {
     const all = this.here();
     const there = all.filter((l) => !l.gone);
     const on = there.filter((l) => l.on);
@@ -410,14 +410,14 @@ export class LichtstudioBase extends LitElement {
       </div>
       <button class="pill" @click=${() => this.setOn(there, !on.length)}>
         ${on.length ? this.T("Alles aus", "All off") : this.T("Alles an", "All on")}</button>
-      <label class="line">
+      ${!brightness ? nothing : html`<label class="line">
         <span class="muted">${this.T("Helligkeit", "Brightness")}</span>
         ${this.slider({
           label: this.T("Helligkeit im Raum", "Brightness of the room"), value: bri || 1, disabled: !dim.length,
           fill: this.track(bri), set: (v) => dim.forEach((l) => this.setBri(l, (l.b * v) / bri)),
         })}
         <span class="num">${bri ? `${bri} %` : this.T("Aus", "Off")}</span>
-      </label>
+      </label>`}
     </div>`;
   }
 
@@ -561,7 +561,7 @@ export class LichtstudioBase extends LitElement {
       const lights = Object.entries(s.lamps).filter(([id]) => managed.has(id)).map(([, l]) => l);
       return html`<button aria-pressed=${String(s === current)} @click=${() => this.send("activate", { room, key: `o:${s.id}` })}>
         ${p ? html`<span class="mini" style=${styleMap({ background: art(p).bg })}>${this.picture(p)}</span>` : html`<span class="bars" aria-hidden="true">${this.bars(lights)}</span>`}<span class="strong">${this.de ? breakable(s.name) : s.name}</span>
-        <span class="small">${p ? this.T("Galerie", "Gallery") : this.T(`${lights.length} ${lights.length === 1 ? "Lampe" : "Lampen"}`, `${lights.length} ${lights.length === 1 ? "lamp" : "lamps"}`)}</span></button>`;
+        ${plain ? nothing : html`<span class="small">${p ? this.T("Galerie", "Gallery") : this.T(`${lights.length} ${lights.length === 1 ? "Lampe" : "Lampen"}`, `${lights.length} ${lights.length === 1 ? "lamp" : "lamps"}`)}</span>`}</button>`;
     })}</div>
     ${current && !plain ? html`<div class="edit"><span class="grow muted" style="flex-basis: 130px">${current.name} ${active.dirty ? this.T("wurde verändert", "was changed") : this.T("ist aktiv", "is active")}</span>
       ${active.dirty && !active.wandering && active.key === `o:${current.id}` ? html`<button class="link" @click=${() => this.change("scene/overwrite", { scene: current.id }, this.T(`${current.name} gespeichert`, `${current.name} saved`))}>${this.T("Änderung übernehmen", "Keep change")}</button>` : nothing}

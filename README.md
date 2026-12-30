@@ -29,12 +29,13 @@ Die Bilder zeigen Beispiel-Lampen.
 
 <img alt="Kleine Karte mit den Favoriten eines Raums" src="docs/card.png" width="372">
 
-Für diese kleine Karte reicht „Nur Favoriten“. Sie zeigt Helligkeit und Favoriten des Raums, sonst ist nichts auswählbar:
+Für diese kleine Karte reicht „Nur Favoriten“. Sie zeigt Helligkeit und Favoriten des Raums, sonst ist nichts auswählbar. „Helligkeit zeigen“ blendet den Regler aus oder ein:
 
 ```yaml
 type: custom:lichtstudio-card
 area: wohnzimmer
 favorites_only: true
+brightness: false # ohne Helligkeitsregler
 ```
 
 Mit allem:
@@ -42,6 +43,7 @@ Mit allem:
 ```yaml
 type: custom:lichtstudio-card
 area: wohnzimmer # weglassen für das ganze Haus
+brightness: true # Helligkeitsregler
 own: true        # Favoriten
 wander: true     # wandernde Farben
 gallery: true    # Galerie
