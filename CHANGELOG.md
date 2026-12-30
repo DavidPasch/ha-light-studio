@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1 (2026-12-30)
+
+### Changed
+- The description in the Marketplace leaves out the steps for installation and development, setup has its own section
+- The checks for the Marketplace also run every day
+
+Nothing changes in the integration itself.
+
 ## 0.4.0 (2026-12-30)
 
 ### Added

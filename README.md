@@ -16,11 +16,16 @@ Light scenes for every color lamp in Home Assistant, whatever its brand.
 
 The pictures show example lamps. The interface is available in English and German and follows the language of Home Assistant. Changes in each version are listed in the [changelog](CHANGELOG.md).
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 1. [Open Light Studio in the Marketplace](https://my.home-assistant.io/redirect/hacs_repository/?owner=DavidPasch&repository=ha-light-studio&category=integration) of your Home Assistant and download it. You can also choose "Add from link" there and enter the address of this repository. Without the Marketplace, copy the folder `custom_components/light_studio` to `config/custom_components/`.
 2. Restart Home Assistant.
-3. Under Settings > Devices & services, add the integration **Light Studio** and choose your lamps.
+<!-- ha-marketplace:exclude-end -->
+
+## Setup
+
+Under Settings > Devices & services, add the integration **Light Studio** and choose your lamps.
 
 ## Card
 
@@ -76,12 +81,14 @@ data:
 - A favorite from the gallery spreads to new lamps by itself. Once you keep a change in it, it becomes a fixed scene of your own.
 - The course of the day in the three 24-hour scenes is an approximation.
 
+<!-- ha-marketplace:exclude-start -->
 ## Development
 
 ```sh
 pip install -r requirements_test.txt && pytest
 cd frontend && npm ci && npm test && npm run build
 ```
+<!-- ha-marketplace:exclude-end -->
 
 ## License
 
