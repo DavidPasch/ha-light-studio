@@ -1,0 +1,134 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Choose lamps",
+        "description": "Lichtstudio starts with these lamps. You can add, replace or remove lamps at any time.",
+        "data": {
+          "lamps": "Lamps"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Lichtstudio is already set up."
+    }
+  },
+  "exceptions": {
+    "no_lamps": {
+      "message": "There are no Lichtstudio lamps in \"{room}\"."
+    },
+    "nothing_to_save": {
+      "message": "No lamp can be reached whose light could be saved."
+    },
+    "unknown_scene": {
+      "message": "There is no scene \"{scene}\"."
+    },
+    "no_lamp_followed": {
+      "message": "No lamp responded."
+    },
+    "room_needed": {
+      "message": "Give a room or the whole home."
+    },
+    "not_loaded": {
+      "message": "Lichtstudio is not loaded."
+    }
+  },
+  "services": {
+    "activate": {
+      "name": "Activate scene",
+      "description": "Activates an own scene or a scene of the gallery.",
+      "fields": {
+        "scene": {
+          "name": "Scene",
+          "description": "Name of the scene. Own scenes know their room, gallery scenes need one."
+        },
+        "area_id": {
+          "name": "Room",
+          "description": "Area whose lamps are meant."
+        },
+        "whole_home": {
+          "name": "Whole home",
+          "description": "All lamps in Lichtstudio, instead of a room."
+        },
+        "dynamic": {
+          "name": "Let colors wander",
+          "description": "Colors move on from lamp to lamp."
+        },
+        "interval": {
+          "name": "Change every",
+          "description": "Seconds until the next colors."
+        },
+        "fade": {
+          "name": "Fade",
+          "description": "Seconds in which one color turns into the next. At most as long as the change interval."
+        },
+        "transition": {
+          "name": "Transition when switching on",
+          "description": "Seconds in which the scene appears."
+        },
+        "brightness": {
+          "name": "Brightness",
+          "description": "Percent of the stored brightness."
+        }
+      }
+    },
+    "save_scene": {
+      "name": "Save current light",
+      "description": "Saves what the lamps show right now as an own scene. A scene of the same name in the same room is replaced.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Name of the scene."
+        },
+        "area_id": {
+          "name": "Room",
+          "description": "Area whose lamps are meant."
+        },
+        "whole_home": {
+          "name": "Whole home",
+          "description": "All lamps in Lichtstudio, instead of a room."
+        }
+      }
+    },
+    "wander": {
+      "name": "Let colors wander",
+      "description": "Starts or ends wandering colors for the active scene and sets the pace.",
+      "fields": {
+        "area_id": {
+          "name": "Room",
+          "description": "Area whose lamps are meant."
+        },
+        "whole_home": {
+          "name": "Whole home",
+          "description": "All lamps in Lichtstudio, instead of a room."
+        },
+        "dynamic": {
+          "name": "Let colors wander",
+          "description": "Colors move on from lamp to lamp."
+        },
+        "interval": {
+          "name": "Change every",
+          "description": "Seconds until the next colors."
+        },
+        "fade": {
+          "name": "Fade",
+          "description": "Seconds in which one color turns into the next. At most as long as the change interval."
+        }
+      }
+    },
+    "stop": {
+      "name": "Stop colors",
+      "description": "Stops wandering colors, the light stays on. Without a room everywhere.",
+      "fields": {
+        "area_id": {
+          "name": "Room",
+          "description": "Area whose lamps are meant."
+        },
+        "whole_home": {
+          "name": "Whole home",
+          "description": "All lamps in Lichtstudio, instead of a room."
+        }
+      }
+    }
+  }
+}

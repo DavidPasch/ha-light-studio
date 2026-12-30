@@ -1,0 +1,118 @@
+// Colors, words for light and suggestions for new lamps. No DOM in here, tested with node.
+
+export const kelvinHs = (k) =>
+  k <= 5500 ? [30, ((5500 - k) / 3500) * 68] : [218, Math.min(20, ((k - 5500) / 1000) * 13)];
+
+const channels = (h, s) => {
+  const f = (n) => {
+    const k = (n + h / 60) % 6;
+    return Math.round(255 * (1 - (s / 100) * Math.max(0, Math.min(k, 4 - k, 1))));
+  };
+  return [f(5), f(3), f(1)];
+};
+
+export const rgb = (h, s, v = 1) =>
+  `rgb(${channels(h, s).map((x) => Math.round(x * v)).join(",")})`;
+
+export const luminance = ([h, s]) => {
+  const c = channels(h, s);
+  return c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+};
+
+export const hexHs = (x) => {
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  let h = 0;
+  if (d) h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, max ? (d / max) * 100 : 0];
+};
+
+// Place of a light on the color wheel.
+export const place = (l) => (l.m === "c" && l.h !== undefined ? [l.h, l.s] : kelvinHs(l.k || 2700));
+
+export const near = (a, b) => {
+  const xy = ([h, s]) => [s * Math.cos((h * Math.PI) / 180), s * Math.sin((h * Math.PI) / 180)];
+  const [p, q] = [xy(a), xy(b)];
+  return Math.hypot(p[0] - q[0], p[1] - q[1]) < 13;
+};
+
+const NAMES = [
+  [15, "Rot", "Red"],
+  [40, "Orange", "Orange"],
+  [68, "Gelb", "Yellow"],
+  [160, "Grün", "Green"],
+  [195, "Türkis", "Turquoise"],
+  [255, "Blau", "Blue"],
+  [290, "Violett", "Purple"],
+  [338, "Pink", "Pink"],
+  [361, "Rot", "Red"],
+];
+
+export const words = (l, de) => {
+  if (!l.on) return de ? "Aus" : "Off";
+  if (l.m === "s") return de ? "An" : "On";
+  const white = de ? "Weiß" : "White";
+  const what = l.fx
+    ? `${de ? "Effekt" : "Effect"} ${l.fx}`
+    : l.m === "w"
+      ? l.k ? `${l.k} K` : white
+      : (l.s ?? 0) < 12 ? white : NAMES.find((n) => l.h < n[0])[de ? 1 : 2];
+  return l.b ? `${what}, ${Math.round(l.b)} %` : what;
+};
+
+const closestWhite = ([h, s]) => (s < 15 ? 4000 : h < 70 || h > 330 ? 2300 : 5000);
+
+// Lights a new lamp could get in a scene: the colors of the scene, the rarest one first.
+export const suggest = (lights, lamp) => {
+  const lit = lights.filter((d) => d.on && d.m !== "s" && !d.fx);
+  if (!lights.some((d) => d.on)) return [];
+  if (!lamp.dim) return [{ on: true, m: "s" }];
+  const bright = lit.filter((d) => d.b);
+  const b = bright.length ? Math.round(bright.reduce((a, d) => a + d.b, 0) / bright.length) : 40;
+  const found = [];
+  for (const d of lit) {
+    const q = place(d);
+    const same = found.find((x) => near(x.q, q));
+    if (same) same.n += 1;
+    else found.push({ q, n: 1, k: d.m === "w" ? d.k || 2700 : 0 });
+  }
+  if (!found.length) found.push({ q: kelvinHs(2700), n: 1, k: 2700 });
+  found.sort((x, y) => x.n - y.n);
+  if (!lamp.color) {
+    if (!lamp.temp) return [{ on: true, m: "w", b }];
+    const whites = found.map((x) => x.k || closestWhite(x.q));
+    return [...new Set(whites)].slice(0, 3).map((k) => ({ on: true, m: "w", b, k }));
+  }
+  return found.slice(0, 5).map((x) =>
+    x.k && lamp.temp
+      ? { on: true, m: "w", b, k: x.k }
+      : { on: true, m: "c", b, h: x.q[0], s: x.q[1] }
+  );
+};
+
+// The light behind an answer in the dialog, null leaves the lamp out of the scene.
+export const answer = (lights, lamp, choice) => {
+  if (choice.kind === "skip") return null;
+  if (choice.kind === "off") return { on: false, m: lamp.color ? "c" : lamp.dim ? "w" : "s" };
+  const options = suggest(lights, lamp);
+  if (choice.kind === "own") {
+    return { on: true, m: "c", h: choice.h, s: 82, b: options[0]?.b ?? 40 };
+  }
+  return options[choice.i] ?? { on: false, m: lamp.color ? "c" : lamp.dim ? "w" : "s" };
+};
+
+export const INTERVALS = [600, 300, 120, 60, 30, 15, 8, 4, 2];
+const FADES = [0, 0.5, 1, 2, 3, 4, 6, 8, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 600];
+
+// Stops of the fade slider: up to the interval, there colors flow without a pause.
+export const fadeStops = (interval) => [...FADES.filter((x) => x < interval), interval];
+
+export const closest = (stops, value) =>
+  stops.reduce((best, x, i) => (Math.abs(x - value) < Math.abs(stops[best] - value) ? i : best), 0);
+
+export const duration = (s, de) => {
+  const n = (x) => String(Math.round(x * 10) / 10).replace(".", de ? "," : ".");
+  if (s < 120 && s !== 60) return s === 1 ? (de ? "1 Sekunde" : "1 second") : `${n(s)} ${de ? "Sekunden" : "seconds"}`;
+  return s === 60 ? (de ? "1 Minute" : "1 minute") : `${n(s / 60)} ${de ? "Minuten" : "minutes"}`;
+};

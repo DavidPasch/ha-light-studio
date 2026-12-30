@@ -1,0 +1,70 @@
+activate:
+  fields:
+    scene:
+      required: true
+      example: Savannen-Sonnenuntergang
+      selector:
+        text:
+    area_id: &area
+      selector:
+        area:
+    whole_home: &home
+      selector:
+        boolean:
+    dynamic:
+      selector:
+        boolean:
+    interval: &interval
+      selector:
+        number:
+          min: 2
+          max: 3600
+          step: 0.5
+          unit_of_measurement: s
+          mode: box
+    fade: &fade
+      selector:
+        number:
+          min: 0
+          max: 3600
+          step: 0.5
+          unit_of_measurement: s
+          mode: box
+    transition:
+      selector:
+        number:
+          min: 0
+          max: 3600
+          step: 0.5
+          unit_of_measurement: s
+          mode: box
+    brightness:
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 200
+          unit_of_measurement: "%"
+save_scene:
+  fields:
+    name:
+      required: true
+      example: Filmabend
+      selector:
+        text:
+    area_id: *area
+    whole_home: *home
+wander:
+  fields:
+    area_id: *area
+    whole_home: *home
+    dynamic:
+      default: true
+      selector:
+        boolean:
+    interval: *interval
+    fade: *fade
+stop:
+  fields:
+    area_id: *area
+    whole_home: *home

@@ -1,0 +1,8 @@
+{
+  "services": {
+    "activate": { "service": "mdi:palette" },
+    "save_scene": { "service": "mdi:content-save" },
+    "wander": { "service": "mdi:motion-play" },
+    "stop": { "service": "mdi:motion-pause" }
+  }
+}
