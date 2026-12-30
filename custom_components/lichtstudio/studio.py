@@ -197,14 +197,21 @@ class Studio:
 
     async def _resume(self, _hass: HomeAssistant) -> None:
         """Let colors wander on after a restart, only where lamps are still on."""
-        for room, active in list(self.active.items()):
-            if (
-                self._lit(self.lamps_in(room))
-                and not active.get("dirty")
-                and self._target(active["key"])
-            ):
-                self._open(room, active["key"], active.get("wander", False))
+        for room in list(self.active):
+            self._reopen(room)
         self.notify()
+
+    @callback
+    def _reopen(self, room: str) -> None:
+        active = self.active.get(room)
+        if (
+            active
+            and room not in self.sessions
+            and not active.get("dirty")
+            and self._target(active["key"])
+            and self._lit(self.lamps_in(room))
+        ):
+            self._open(room, active["key"], active.get("wander", False))
 
     @callback
     def _data(self) -> dict[str, Any]:
@@ -703,7 +710,12 @@ class Studio:
     ) -> Session | None:
         """Prepare a session, None if nothing in this scene can change."""
         target = self._target(key)
-        states = self._states(self.lamps_in(room))
+        # Lamps out of reach belong to it too, they join in when they come back.
+        states = {
+            lamp: state
+            for lamp in self.lamps_in(room)
+            if (state := self.hass.states.get(lamp))
+        }
         color_lamps = [lamp for lamp, state in states.items() if caps_of(state).color]
         if isinstance(target, Preset):
             hour = dt_util.now().hour
@@ -988,8 +1000,18 @@ class Studio:
 
     @callback
     def _on_state(self, event: Event[EventStateChangedData]) -> None:
-        """Let go of a lamp that is switched off, it must never come back on its own."""
+        """Let go of a lamp that is switched off, it must never come on again by itself."""
         new, old = event.data["new_state"], event.data["old_state"]
+        if (
+            new
+            and new.state == STATE_ON
+            and not available(old)
+            and self.hass.is_running
+        ):
+            # Lamps can take longer to come back after a restart than Home Assistant.
+            for room in (self.room_of(event.data["entity_id"]), ROOM_HOME):
+                self._reopen(room)
+            return
         if (
             new is None
             or new.state != STATE_OFF

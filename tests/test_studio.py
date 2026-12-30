@@ -236,6 +236,25 @@ async def test_restart(hass: HomeAssistant, entry, lamps) -> None:
     assert len(lamps["light.hue_1"].calls) == count + 1
 
 
+async def test_lamps_that_come_back_late(hass: HomeAssistant, entry, lamps) -> None:
+    await act(
+        hass, "activate", scene="Tokyo", area_id="living", dynamic=True, interval=5
+    )
+    states = {lamp: hass.states.get(lamp) for lamp in LIVING}
+    for lamp in LIVING:
+        hass.states.async_set(lamp, "unavailable", states[lamp].attributes)
+    await hass.config_entries.async_reload(entry.entry_id)
+    assert not entry.runtime_data.sessions
+    for lamp in LIVING:
+        hass.states.async_set(lamp, "on", states[lamp].attributes)
+    await hass.async_block_till_done()
+    session = entry.runtime_data.sessions["living"]
+    assert session.wander
+    assert session.lamps == ["light.hue_1", "light.hue_2", "light.wled"]
+    await act(hass, "stop")
+    assert not entry.runtime_data.sessions
+
+
 def test_mix_goes_across_the_wheel() -> None:
     red, yellow = {"m": "c", "h": 0, "s": 100}, {"m": "c", "h": 60, "s": 100}
     assert mix(red, yellow, 0.5)["h"] == pytest.approx(30)
