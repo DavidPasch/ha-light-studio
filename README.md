@@ -1,89 +1,83 @@
 # Lichtstudio
 
-Lichtszenen für alle Farblampen in Home Assistant, egal von welchem Hersteller. (*English below.*)
+Light scenes for every color lamp in Home Assistant, whatever its brand.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/desktop-dark.png">
-  <img alt="Lichtstudio am Desktop: Farbkreis mit den Abschnitten eines Lichtbands, Favoriten und Szenengalerie" src="docs/desktop-light.png">
+  <img alt="Lichtstudio on the desktop: color wheel with the segments of a light strip, favorites and scene gallery" src="docs/desktop-light.png">
 </picture>
 
-- **Galerie** mit 146 Szenen, die Hue anbietet, in 24 Gruppen, dazu 20 eigene
-- **Favoriten je Raum:** speichere, was die Lampen gerade zeigen, oder gib einer Galerie-Szene einen Stern
-- **Lichtbänder mit Verlauf:** jeder Abschnitt eines Hue-Bandes hat seine eigene Farbe, in Szenen, beim Wandern und auf dem Farbkreis
-- **Farben wandern lassen:** du bestimmst, wie oft sie wechseln (2 Sekunden bis 10 Minuten) und wie lange sie ineinander übergehen. Das läuft in Home Assistant und geht weiter, wenn die App zu ist
-- **Lampen hinzufügen, ersetzen, entfernen:** neue Lampen bekommen in bestehenden Szenen eine passende Farbe vorgeschlagen
-- Eigene Seite in der Seitenleiste und eine **Dashboard-Karte**, beide im aktiven Theme, auch am Handy
-- Favoriten sind normale Szenen-Entitäten, nach Raum gruppiert („Lichtstudio – Wohnzimmer“), und lassen sich in Automationen und per Sprache verwenden
+- **Gallery** with 146 scenes known from Hue in 24 groups, plus 20 of its own
+- **Favorites for each room:** save what the lamps are showing, or give a gallery scene a star
+- **Gradient light strips:** each segment of a Hue strip has its own color, in scenes, while colors wander and on the color wheel
+- **Wandering colors:** you set how often they change (2 seconds to 10 minutes) and how long they fade into each other. This runs in Home Assistant and goes on when the app is closed
+- **Add, replace and remove lamps:** new lamps are offered a fitting color for each existing scene
+- A page in the sidebar and a **dashboard card**, both in your active theme, on phones too
+- Favorites are regular scene entities, grouped by room ("Lichtstudio – Living room"), for automations and voice
 
-![Lichtstudio am Handy: Licht, Szenen und Lampen](docs/phone.png)
+![Lichtstudio on a phone: light, scenes and lamps](docs/phone.png)
 
-Die Bilder zeigen Beispiel-Lampen.
+The pictures show example lamps. The interface is available in English and German and follows the language of Home Assistant. Changes in each version are listed in the [changelog](CHANGELOG.md).
 
 ## Installation
 
-1. Im Marketplace von Home Assistant über „Add from link“ die Adresse dieses Repos eintragen und Lichtstudio installieren. Ohne Marketplace: den Ordner `custom_components/lichtstudio` nach `config/custom_components/` kopieren.
-2. Home Assistant neu starten.
-3. Unter Einstellungen > Geräte & Dienste die Integration **Lichtstudio** hinzufügen und die Lampen auswählen.
+1. In the Marketplace of Home Assistant, choose "Add from link", enter the address of this repository and install Lichtstudio. Without the Marketplace, copy the folder `custom_components/lichtstudio` to `config/custom_components/`.
+2. Restart Home Assistant.
+3. Under Settings > Devices & services, add the integration **Lichtstudio** and choose your lamps.
 
-## Karte
+## Card
 
-<img alt="Kleine Karte mit den Favoriten eines Raums" src="docs/card.png" width="372">
+<img alt="Small card with the favorites of a room" src="docs/card.png" width="372">
 
-Für diese kleine Karte reicht „Nur Favoriten“. Sie zeigt Helligkeit und Favoriten des Raums, sonst ist nichts auswählbar. „Helligkeit zeigen“ blendet den Regler aus oder ein:
+"Favorites only" gives you this small card. It shows the brightness and the favorites of the room, with nothing else to choose. "Show brightness" shows or hides the slider:
 
 ```yaml
 type: custom:lichtstudio-card
-area: wohnzimmer
+area: living_room
 favorites_only: true
-brightness: false # ohne Helligkeitsregler
+brightness: false # without the brightness slider
 ```
 
-Mit allem:
+With everything:
 
 ```yaml
 type: custom:lichtstudio-card
-area: wohnzimmer # weglassen für das ganze Haus
-brightness: true # Helligkeitsregler
-own: true        # Favoriten
-wander: true     # wandernde Farben
-gallery: true    # Galerie
-group: cozy      # Gruppe, mit der die Galerie öffnet
+area: living_room # leave out for the whole home
+brightness: true  # brightness slider
+own: true         # favorites
+wander: true      # wandering colors
+gallery: true     # gallery
+group: cozy       # group the gallery opens with
 ```
 
-## Aktionen
+## Actions
 
-| Aktion | Zweck |
+| Action | Purpose |
 | --- | --- |
-| `lichtstudio.activate` | Szene einschalten, eigene oder aus der Galerie |
-| `lichtstudio.save_scene` | aktuelles Licht als Szene speichern |
-| `lichtstudio.wander` | wandernde Farben starten oder ihr Tempo ändern |
-| `lichtstudio.stop` | wandernde Farben anhalten |
+| `lichtstudio.activate` | turn on a scene, your own or one from the gallery |
+| `lichtstudio.save_scene` | save the current light as a scene |
+| `lichtstudio.wander` | start wandering colors or change their pace |
+| `lichtstudio.stop` | stop wandering colors |
 
 ```yaml
 action: lichtstudio.activate
 data:
-  scene: Savannen-Sonnenuntergang
-  area_id: wohnzimmer
+  scene: Savanna sunset
+  area_id: living_room
   dynamic: true
-  interval: 30 # neue Farben alle 30 Sekunden
-  fade: 10     # Übergang in 10 Sekunden
+  interval: 30 # new colors every 30 seconds
+  fade: 10     # fade for 10 seconds
 ```
 
-## Gut zu wissen
+## Good to know
 
-- Eine Überblendung dauert höchstens so lange wie der Abstand zum nächsten Wechsel. Sind beide gleich, fließen die Farben ohne Pause.
-- Lampen, die nicht selbst überblenden können, führt Lichtstudio in kleinen Schritten. Springt eine Lampe trotzdem, hilft in ihren Einstellungen „In kleinen Schritten überblenden“.
-- Bei vielen Lampen wechseln die Farben seltener als eingestellt, höchstens etwa acht Befehle pro Sekunde, damit Zigbee und Hue Bridge mitkommen.
-- Eine ausgeschaltete Lampe bleibt aus. Wer eine Farbe von Hand ändert, nimmt diese Lampe aus dem Wandern heraus. Änderungen in der Hue-App erkennt Lichtstudio nicht.
-- Die Abschnitte eines Lichtbands brauchen die ausgeblendeten Entitäten, die die Hue-Integration in neueren Versionen von Home Assistant anlegt. Ohne sie leuchtet das Band in einer Farbe. Helligkeit und Ein/Aus gelten immer für das ganze Band.
-- Ein Favorit aus der Galerie verteilt sich von selbst auf neue Lampen. Übernimmst du eine Änderung in ihn, wird er eine feste eigene Szene.
-- Der Tagesverlauf der drei 24-Stunden-Szenen ist nachempfunden, Hue veröffentlicht dafür keine Werte.
-
-## English
-
-Light scenes for all color lamps in Home Assistant, whatever their brand: a gallery of 146 scenes known from Hue and 20 more, saving the current light or starring a gallery scene as a favorite of a room, a color for each segment of Hue gradient strips, colors that wander with adjustable interval and fade (also with the app closed), a dialog that finds a fitting color for new lamps, a panel and a dashboard card in your theme. The interface is available in German and English.
-
-Install it from this repository through the Marketplace, or copy `custom_components/lichtstudio` to your configuration, restart, and add the integration **Lichtstudio** under Settings > Devices & services.
+- A fade lasts at most as long as the time to the next change. If both are equal, colors flow without a pause.
+- Lamps that cannot fade by themselves are led there in small steps. If a lamp still jumps, turn on "Fade in small steps" in its settings.
+- With many lamps, colors change less often than set, at about eight commands per second at most, so that Zigbee and the Hue Bridge can keep up.
+- A lamp that is off stays off. If you change a color by hand, that lamp stops wandering. Lichtstudio does not notice changes made in the Hue app.
+- The segments of a light strip need the hidden entities that the Hue integration creates in recent versions of Home Assistant. Without them the strip shows one color. Brightness and on/off always apply to the whole strip.
+- A favorite from the gallery spreads to new lamps by itself. Once you keep a change in it, it becomes a fixed scene of your own.
+- The course of the day in the three 24-hour scenes is an approximation, as Hue does not publish values for them.
 
 ## Development
 

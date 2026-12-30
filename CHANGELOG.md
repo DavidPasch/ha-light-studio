@@ -1,0 +1,33 @@
+# Changelog
+
+## 0.2.1 (2026-12-30)
+
+### Added
+- Card option "Show brightness" (`brightness`), which hides or shows the brightness slider
+
+### Changed
+- The small card ("Favorites only") no longer shows "Gallery" or the number of lamps below each favorite
+- The card picker describes the card in English or German
+- README, pictures and release notes are in English
+
+## 0.2.0 (2026-12-30)
+
+### Added
+- Gradient light strips: each segment of a Hue strip has its own color, in scenes, while colors wander and on the color wheel
+- Star a gallery scene to make it a favorite of the room. It spreads to new lamps by itself
+- Card option "Favorites only" (`favorites_only`) for a small card with nothing else to choose
+
+### Changed
+- Your own scenes are now called favorites and are grouped by room as devices such as "Lichtstudio – Living room". Existing scenes keep their entity IDs
+- Finer interface with clearly separated areas
+
+## 0.1.0 (2026-12-30)
+
+First version.
+
+- Gallery with 146 scenes known from Hue in 24 groups, plus 20 more
+- Save the current light as a scene, with scene entities for automations and voice
+- Wandering colors with adjustable interval and fade
+- Add, replace and remove lamps. New lamps are offered a fitting color for each existing scene
+- Page in the sidebar and dashboard card in the active theme, on desktop and phone
+- Actions `activate`, `save_scene`, `wander` and `stop`
