@@ -6,7 +6,7 @@ import asyncio
 from collections import OrderedDict
 from collections.abc import Callable, Iterable, Mapping
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 import logging
 import time
@@ -29,6 +29,7 @@ from homeassistant.core import (
     Event,
     EventStateChangedData,
     HomeAssistant,
+    State,
     callback,
 )
 from homeassistant.exceptions import (
@@ -67,13 +68,17 @@ from .const import (
     STORAGE_VERSION,
 )
 from .lamp import (
+    Caps,
     Light,
     available,
     caps_of,
     capture,
+    capture_segments,
     color_data,
     mix,
+    point,
     service_data,
+    spread,
 )
 from .presets import Gallery, Preset, paint
 
@@ -90,6 +95,8 @@ COLOR_KEYS = {
     "white",
     "xy_color",
 }
+# Name that the Hue integration gives to the parts of a gradient light strip.
+SEGMENT_KEY = "gradient_segment"
 SETTING_KEYS = ("interval", "fade", "dynamic")
 
 
@@ -124,6 +131,8 @@ class Session:
     wander: bool
     preset: Preset | None = None
     colors: list[Light] = field(default_factory=list)
+    # Where in the colors a lamp starts, and how many of them it shows at once.
+    slots: dict[str, tuple[int, int]] = field(default_factory=dict)
     offset: int = 0
     hour: int = 0
     timer: CALLBACK_TYPE | None = None
@@ -247,10 +256,12 @@ class Studio:
                     "name": conf.get("name"),
                     "room": self.room_of(lamp),
                     "soft": conf.get("soft", False),
+                    "segments": self.segments_of(lamp),
                 }
                 for lamp, conf in self.lamps.items()
             ],
             "scenes": self.scenes,
+            "rooms": {s["room"]: self.room_name(s["room"]) for s in self.scenes},
             "settings": {
                 room: self.settings_of(room)
                 for room in {*self.settings, *self.rooms(), ROOM_HOME}
@@ -293,6 +304,47 @@ class Studio:
         return ROOM_NONE
 
     @callback
+    def segments_of(self, lamp: str) -> list[str]:
+        """Return the entities for the parts of a gradient light strip, in order."""
+        registry = er.async_get(self.hass)
+        entry = registry.async_get(lamp)
+        if entry is None or entry.device_id is None:
+            return []
+        prefix = f"{entry.unique_id}_segment_"
+        found = [
+            (int(number), item.entity_id)
+            for item in er.async_entries_for_device(registry, entry.device_id)
+            if item.translation_key == SEGMENT_KEY
+            and item.platform == entry.platform
+            and item.unique_id.startswith(prefix)
+            and (number := item.unique_id.removeprefix(prefix)).isdecimal()
+        ]
+        return [entity_id for _, entity_id in sorted(found)] if len(found) > 1 else []
+
+    def _segment_states(self, lamp: str) -> list[State]:
+        """Return the states of all segments, nothing if one cannot be reached."""
+        states = [self.hass.states.get(item) for item in self.segments_of(lamp)]
+        if not all(available(state) for state in states):
+            return []
+        return [state for state in states if state]
+
+    def _caps(self, lamp: str, state: State) -> Caps:
+        return replace(caps_of(state), segments=len(self._segment_states(lamp)))
+
+    def _capture(self, lamp: str) -> Light | None:
+        """Read the current light of a lamp, with the colors along a strip."""
+        light = capture(self.hass.states.get(lamp))
+        if (
+            light
+            and light.get("m") == "c"
+            and "h" in light
+            and "fx" not in light
+            and (colors := capture_segments(self._segment_states(lamp)))
+        ):
+            light["seg"] = colors
+        return light
+
+    @callback
     def rooms(self) -> list[str]:
         """Return all rooms with lamps."""
         return list(dict.fromkeys(self.room_of(lamp) for lamp in self.lamps))
@@ -310,10 +362,16 @@ class Studio:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="no_lamps",
-                translation_placeholders={"room": self._room_name(room)},
+                translation_placeholders={"room": self.room_name(room)},
             )
 
-    def _room_name(self, room: str) -> str:
+    def room_name(self, room: str) -> str:
+        """Return the name of a room as people know it."""
+        german = self.hass.config.language.startswith("de")
+        if room == ROOM_HOME:
+            return "Ganzes Haus" if german else "Whole home"
+        if room == ROOM_NONE:
+            return "Ohne Raum" if german else "No room"
         area = ar.async_get(self.hass).async_get_area(room)
         return area.name if area else room
 
@@ -495,6 +553,7 @@ class Studio:
             scene = {"id": uuid.uuid4().hex, "name": name, "room": room}
             self.scenes.append(scene)
         scene["lamps"] = lights
+        scene.pop("preset", None)
         self._undo = None
         key = f"o:{scene['id']}"
         wander = self.settings_of(room)["dynamic"]
@@ -504,11 +563,45 @@ class Studio:
         return scene
 
     @callback
+    def add_favorite(self, room: str, preset_id: str) -> dict[str, Any]:
+        """Put a gallery scene next to the own scenes of a room.
+
+        It spreads over the lamps of the room like in the gallery, new lamps included.
+        """
+        self.check_room(room)
+        if (preset := self.gallery.presets.get(preset_id)) is None:
+            raise _unknown_scene(preset_id)
+        for scene in self.scenes:
+            if scene["room"] == room and scene.get("preset") == preset_id:
+                return scene
+        german = self.hass.config.language.startswith("de")
+        scene = {
+            "id": uuid.uuid4().hex,
+            "name": preset.titles["de" if german else "en"],
+            "room": room,
+            "preset": preset_id,
+            "lamps": {},
+        }
+        self.scenes.append(scene)
+        self._undo = None
+        self.notify()
+        return scene
+
+    @callback
     def overwrite_scene(self, scene_id: str) -> None:
-        """Take over the current light into a scene, for the lamps it has."""
+        """Take over the current light into a scene, for the lamps it has.
+
+        A favorite from the gallery becomes a scene of its own that way.
+        """
         scene = self._own(scene_id)
-        lights = self._snapshot(lamp for lamp in scene["lamps"] if lamp in self.lamps)
+        lamps = self.lamps_in(scene["room"]) if "preset" in scene else scene["lamps"]
+        lights = self._snapshot(lamp for lamp in lamps if lamp in self.lamps)
+        if "preset" in scene and not lights:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="nothing_to_save"
+            )
         scene["lamps"] = {**scene["lamps"], **lights}
+        scene.pop("preset", None)
         self._undo = None
         if active := self.active.get(scene["room"]):
             active["dirty"] = False
@@ -529,6 +622,12 @@ class Studio:
         self.scenes.remove(scene)
         for room, active in list(self.active.items()):
             if active["key"] == f"o:{scene_id}":
+                if preset := scene.get("preset"):
+                    # The light stays what it is, a scene of the gallery.
+                    active["key"] = f"p:{preset}"
+                    if session := self.sessions.get(room):
+                        session.key = active["key"]
+                    continue
                 self._close(room)
                 del self.active[room]
         self.notify()
@@ -543,13 +642,14 @@ class Studio:
         """Read the light as the eye sees it, also in the middle of a fade."""
         lights: dict[str, Light] = {}
         for lamp in lamps:
-            if (light := capture(self.hass.states.get(lamp))) is None:
+            if (light := self._capture(lamp)) is None:
                 continue
             fade = self._fades.get(lamp)
             if fade and not fade.done and light["on"] and light.get("m") == "c":
                 now = fade.now()
-                light |= {key: now[key] for key in ("h", "s") if key in now}
                 light.pop("xy", None)
+                light.pop("seg", None)
+                light |= {key: now[key] for key in ("h", "s", "seg") if key in now}
             lights[lamp] = light
         return lights
 
@@ -610,7 +710,10 @@ class Studio:
         """Return the scene behind a key: o:<id> for own scenes, p:<id> for presets."""
         kind, _, ident = key.partition(":")
         if kind == "o":
-            return self.scene_by_id(ident)
+            scene = self.scene_by_id(ident)
+            if scene is None or "preset" not in scene:
+                return scene
+            ident = scene["preset"]
         return self.gallery.presets.get(ident)
 
     async def activate(
@@ -632,7 +735,7 @@ class Studio:
         lamps = self.lamps_in(room)
         states = self._states(lamps)
         if isinstance(target, Preset):
-            caps = {lamp: caps_of(state) for lamp, state in states.items()}
+            caps = {lamp: self._caps(lamp, state) for lamp, state in states.items()}
             lights = paint(caps, target.look(dt_util.now().hour), offset)
         else:
             lights = {
@@ -723,10 +826,15 @@ class Studio:
             daily = len(target.looks) > 1
             if not daily and (not wander or len(look.colors) < 2):
                 return None
+            lamps = list(states) if daily else color_lamps
             return Session(
                 room=room,
                 key=key,
-                lamps=color_lamps if not daily else list(states),
+                lamps=lamps,
+                slots={
+                    lamp: (index, max(1, len(self.segments_of(lamp))))
+                    for index, lamp in enumerate(lamps)
+                },
                 wander=wander,
                 preset=target,
                 colors=list(look.colors),
@@ -744,14 +852,22 @@ class Studio:
             and "h" in light
             and "fx" not in light
         }
-        if len({(light["h"], light["s"]) for light in colored.values()}) < 2:
+        # The colors move from lamp to lamp and through the segments of a strip.
+        colors: list[Light] = []
+        slots = {}
+        for lamp, light in colored.items():
+            parts = light.get("seg") or [light]
+            slots[lamp] = (len(colors), len(parts))
+            colors += [{"m": "c", **point(part)} for part in parts]
+        if len({(color["h"], color["s"]) for color in colors}) < 2:
             return None
         return Session(
             room=room,
             key=key,
             lamps=list(colored),
             wander=True,
-            colors=list(colored.values()),
+            colors=colors,
+            slots=slots,
             offset=offset,
         )
 
@@ -832,7 +948,7 @@ class Studio:
                 look = preset.look(hour)
                 session.colors = list(look.colors)
                 caps = {
-                    lamp: caps_of(state)
+                    lamp: self._caps(lamp, state)
                     for lamp, state in self._states(session.lamps).items()
                 }
                 lights = paint(caps, look, session.offset)
@@ -849,12 +965,15 @@ class Studio:
         """Give every lamp of a session its next color, brightness stays as it is."""
         count = len(session.colors)
         lights: dict[str, Light] = {}
-        for index, lamp in enumerate(session.lamps):
-            color = session.colors[(index + session.offset) % count]
-            lights[lamp] = {
-                "on": True,
-                **{key: color[key] for key in ("m", "h", "s", "xy") if key in color},
-            }
+        for lamp in session.lamps:
+            start, parts = session.slots[lamp]
+            color, *more = (
+                session.colors[(start + part + session.offset) % count]
+                for part in range(parts)
+            )
+            lights[lamp] = {"on": True, "m": color["m"], **point(color)}
+            if more and count > 1:
+                lights[lamp]["seg"] = [point(color), *map(point, more)]
         await self._send(lights, fade, full=False, only_lit=True)
 
     async def _freeze(self, lamps: Iterable[str]) -> None:
@@ -934,7 +1053,7 @@ class Studio:
             await self._call(domain, "turn_on", data, context)
             return
 
-        start = before.now() if before and not before.done else capture(state)
+        start = before.now() if before and not before.done else self._capture(lamp)
         if start and start.get("m") == "c" and light.get("m") == "c" and "h" in start:
             self._fades[lamp] = Fade(start, light, time.monotonic(), seconds)
 
@@ -947,7 +1066,44 @@ class Studio:
         data |= service_data(light, state) if full else color_data(light, caps)
         if fades:
             data["transition"] = seconds
-        await self._call(domain, "turn_on", data, context)
+        await self._turn_on(lamp, light, data, context)
+
+    async def _turn_on(
+        self, lamp: str, light: Light, data: dict[str, Any], context: Context
+    ) -> None:
+        """Switch a lamp on, a strip with a color for each of its segments.
+
+        Commands to all segments at the same moment reach the Hue bridge as one.
+        """
+        segments = self._segment_states(lamp) if light.get("seg") else []
+        if not segments:
+            await self._call("light", "turn_on", data, context)
+            return
+        shared = {k: v for k, v in data.items() if k in ("brightness", "transition")}
+        if "effect" in data:
+            await self._call(
+                "light",
+                "turn_on",
+                {ATTR_ENTITY_ID: lamp, "effect": data["effect"]},
+                context,
+            )
+        await asyncio.gather(
+            *(
+                self._call(
+                    "light",
+                    "turn_on",
+                    {
+                        ATTR_ENTITY_ID: state.entity_id,
+                        **color_data({"m": "c", **color}, caps_of(state)),
+                        **shared,
+                    },
+                    context,
+                )
+                for state, color in zip(
+                    segments, spread(light["seg"], len(segments)), strict=True
+                )
+            )
+        )
 
     async def _soft_fade(self, lamp: str, fade: Fade, context: Context) -> None:
         """Fade a lamp in small steps that cannot do it on its own."""
@@ -962,11 +1118,12 @@ class Studio:
                 if state is None or state.state != STATE_ON:
                     return
                 caps = caps_of(state)
-                data = {ATTR_ENTITY_ID: lamp, **color_data(fade.now(), caps)}
+                light = fade.now()
+                data = {ATTR_ENTITY_ID: lamp, **color_data(light, caps)}
                 if caps.transition:
                     data["transition"] = round(gap, 2)
                 last = fade.done
-                await self._call("light", "turn_on", data, context)
+                await self._turn_on(lamp, light, data, context)
                 if last:
                     return
         except HomeAssistantError as err:
@@ -1044,9 +1201,12 @@ class Studio:
             return
         data = event.data[ATTR_SERVICE_DATA] or {}
         selected = async_extract_referenced_entity_ids(self.hass, TargetSelection(data))
-        touched = (selected.referenced | selected.indirectly_referenced) & set(
-            self.lamps
-        )
+        named = selected.referenced | selected.indirectly_referenced
+        touched = {
+            lamp
+            for lamp in self.lamps
+            if lamp in named or not named.isdisjoint(self.segments_of(lamp))
+        }
         if data.get(ATTR_ENTITY_ID) == "all":
             touched = {
                 lamp for lamp in self.lamps if lamp.startswith(event.data[ATTR_DOMAIN])
@@ -1076,7 +1236,10 @@ class Studio:
             self._undo = None
             self._track()
             self.notify()
-        elif entity_id in self.lamps:
+        elif entity_id in self.lamps or (
+            (entry := er.async_get(self.hass).async_get(entity_id))
+            and entry.translation_key == SEGMENT_KEY
+        ):
             self.notify()
 
     @callback

@@ -70,6 +70,10 @@ async def test_lamp_changes(hass: HomeAssistant, entry, lamps, hass_ws_client) -
     assert studio.scenes[0]["lamps"]["light.cheap"] == before
     assert studio.lamps["light.cheap"]["name"] == "hue 1"
 
+    msg = await call(client, "scene/favorite", room="living", preset="tokyo")
+    assert (await call(client, "scene/delete", scene=msg["result"]["id"]))["success"]
+    msg = await call(client, "scene/favorite", room="living", preset="unknown")
+    assert not msg["success"]
     assert (await call(client, "scene/delete", scene=scene))["success"]
     await hass.async_block_till_done()
     assert not hass.states.async_entity_ids("scene")

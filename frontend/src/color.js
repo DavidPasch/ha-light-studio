@@ -31,11 +31,18 @@ export const hexHs = (x) => {
 // Place of a light on the color wheel.
 export const place = (l) => (l.m === "c" && l.h !== undefined ? [l.h, l.s] : kelvinHs(l.k || 2700));
 
-export const near = (a, b) => {
+// The colors along a light strip as a CSS image, end to end like the strip itself.
+export const gradient = (parts) => `linear-gradient(90deg,${parts.map((p) => rgb(p.h, p.s)).join(",")})`;
+
+const gap = (a, b) => {
   const xy = ([h, s]) => [s * Math.cos((h * Math.PI) / 180), s * Math.sin((h * Math.PI) / 180)];
   const [p, q] = [xy(a), xy(b)];
-  return Math.hypot(p[0] - q[0], p[1] - q[1]) < 13;
+  return Math.hypot(p[0] - q[0], p[1] - q[1]);
 };
+
+export const near = (a, b) => gap(a, b) < 13;
+
+export const mixed = (parts) => parts.some((p) => gap([p.h, p.s], [parts[0].h, parts[0].s]) > 3);
 
 const NAMES = [
   [15, "Rot", "Red"],
@@ -55,6 +62,8 @@ export const words = (l, de) => {
   const white = de ? "Weiß" : "White";
   const what = l.fx
     ? `${de ? "Effekt" : "Effect"} ${l.fx}`
+    : l.seg
+      ? de ? "Verlauf" : "Gradient"
     : l.m === "w"
       ? l.k ? `${l.k} K` : white
       : (l.s ?? 0) < 12 ? white : NAMES.find((n) => l.h < n[0])[de ? 1 : 2];
@@ -65,7 +74,8 @@ const closestWhite = ([h, s]) => (s < 15 ? 4000 : h < 70 || h > 330 ? 2300 : 500
 
 // Lights a new lamp could get in a scene: the colors of the scene, the rarest one first.
 export const suggest = (lights, lamp) => {
-  const lit = lights.filter((d) => d.on && d.m !== "s" && !d.fx);
+  const lit = lights.filter((d) => d.on && d.m !== "s" && !d.fx)
+    .flatMap((d) => (d.seg ? d.seg.map(({ h, s }) => ({ ...d, h, s })) : d));
   if (!lights.some((d) => d.on)) return [];
   if (!lamp.dim) return [{ on: true, m: "s" }];
   const bright = lit.filter((d) => d.b);

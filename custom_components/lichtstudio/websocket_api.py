@@ -19,15 +19,19 @@ from .studio import Studio
 PERCENT = vol.All(vol.Coerce(float), vol.Range(min=1, max=100))
 NAME = vol.All(cv.string, vol.Length(min=1, max=80))
 LAMP = cv.entity_domain(["light", "switch"])
+HUE = vol.All(vol.Coerce(float), vol.Range(min=0, max=360))
+SATURATION = vol.All(vol.Coerce(float), vol.Range(min=0, max=100))
+POINT = {vol.Required("h"): HUE, vol.Required("s"): SATURATION}
 LIGHT = vol.Schema(
     {
         vol.Required("on"): bool,
         vol.Optional("m", default="s"): vol.In(["c", "w", "s"]),
         vol.Optional("b"): PERCENT,
-        vol.Optional("h"): vol.All(vol.Coerce(float), vol.Range(min=0, max=360)),
-        vol.Optional("s"): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
+        vol.Optional("h"): HUE,
+        vol.Optional("s"): SATURATION,
         vol.Optional("k"): vol.All(vol.Coerce(int), vol.Range(min=1000, max=12000)),
         vol.Optional("fx"): cv.string,
+        vol.Optional("seg"): vol.All([POINT], vol.Length(min=2, max=50)),
     }
 )
 
@@ -72,6 +76,11 @@ async def _shuffle(hass, studio, conn, msg):  # type: ignore[no-untyped-def]
 async def _scene_save(hass, studio, conn, msg):  # type: ignore[no-untyped-def]
     await _allow(studio, conn, msg["room"])
     return {"id": studio.save_scene(msg["name"], msg["room"], msg.get("lamps"))["id"]}
+
+
+async def _scene_favorite(hass, studio, conn, msg):  # type: ignore[no-untyped-def]
+    await _allow(studio, conn, msg["room"])
+    return {"id": studio.add_favorite(msg["room"], msg["preset"])["id"]}
 
 
 async def _scene_overwrite(hass, studio, conn, msg):  # type: ignore[no-untyped-def]
@@ -145,6 +154,12 @@ COMMANDS: list[tuple[str, Handler, dict[Any, Any], bool]] = [
         "scene/save",
         _scene_save,
         {**ROOM, vol.Required("name"): NAME, vol.Optional("lamps"): [LAMP]},
+        False,
+    ),
+    (
+        "scene/favorite",
+        _scene_favorite,
+        {**ROOM, vol.Required("preset"): cv.string},
         False,
     ),
     ("scene/overwrite", _scene_overwrite, SCENE, False),

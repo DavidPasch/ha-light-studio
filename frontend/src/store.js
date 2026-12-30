@@ -1,5 +1,5 @@
 // One subscription for all panels and cards of a page.
-const PRESETS = "/lichtstudio_static/presets.json?v=0.1.0";
+const PRESETS = "/lichtstudio_static/presets.json?v=0.2.0";
 let gallery;
 let current;
 

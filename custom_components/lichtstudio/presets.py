@@ -10,7 +10,7 @@ from typing import Any
 
 from homeassistant.util import color as color_util
 
-from .lamp import Caps, Light
+from .lamp import Caps, Light, point
 
 PRESETS_FILE = Path(__file__).parent / "presets.json"
 WARM_WHITE = 2700
@@ -31,6 +31,7 @@ class Preset:
 
     id: str
     names: tuple[str, ...]
+    titles: dict[str, str]
     looks: tuple[tuple[int, Look], ...]
 
     def look(self, hour: int) -> Look:
@@ -89,6 +90,7 @@ def load_gallery() -> Gallery:
         gallery.presets[item["id"]] = Preset(
             id=item["id"],
             names=(item["de"].casefold(), item["en"].casefold()),
+            titles={"de": item["de"], "en": item["en"]},
             looks=tuple((step["hour"], _look(step)) for step in steps),
         )
     return gallery
@@ -104,8 +106,14 @@ def paint(lamps: Mapping[str, Caps], look: Look, offset: int = 0) -> dict[str, L
         if look.kelvin:
             result[lamp] = {"on": True, "m": "w", "k": look.kelvin, "b": look.bri}
         elif caps.color:
-            color = look.colors[(index + offset) % len(look.colors)]
+            count = len(look.colors)
+            color = look.colors[(index + offset) % count]
             result[lamp] = {"b": look.bri, **color, "on": True}
+            if caps.segments > 1 and count > 1:
+                result[lamp]["seg"] = [
+                    point(look.colors[(index + offset + part) % count])
+                    for part in range(caps.segments)
+                ]
             index += 1
         else:
             result[lamp] = {"on": True, "m": "w", "k": WARM_WHITE, "b": look.bri}

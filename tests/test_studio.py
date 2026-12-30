@@ -8,7 +8,11 @@ from typing import Any
 
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import (
+    area_registry as ar,
+    device_registry as dr,
+    entity_registry as er,
+)
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
@@ -60,13 +64,16 @@ async def test_save_and_recall(hass: HomeAssistant, entry, lamps) -> None:
     await light(hass, "turn_on", "light.hue_2", color_temp_kelvin=3000)
     await light(hass, "turn_on", "light.wled", effect="Rainbow")
     await act(hass, "save_scene", name="Movie", area_id="living")
-    assert hass.states.get("scene.lichtstudio_movie")
+    assert hass.states.get("scene.lichtstudio_living_movie")
 
     await light(hass, "turn_on", "light.wled", effect="Solid")
     await light(hass, "turn_on", "light.white")
     await light(hass, "turn_on", "light.hue_2", hs_color=[200, 50])
     await hass.services.async_call(
-        "scene", "turn_on", {"entity_id": "scene.lichtstudio_movie"}, blocking=True
+        "scene",
+        "turn_on",
+        {"entity_id": "scene.lichtstudio_living_movie"},
+        blocking=True,
     )
     assert lamps["light.hue_1"].calls[-1]["brightness"] in (199, 200, 201)
     assert lamps["light.hue_2"].calls[-1]["color_temp_kelvin"] == 3000
@@ -255,7 +262,132 @@ async def test_lamps_that_come_back_late(hass: HomeAssistant, entry, lamps) -> N
     assert not entry.runtime_data.sessions
 
 
+async def test_strip_gets_a_color_for_each_segment(
+    hass: HomeAssistant, entry, strip
+) -> None:
+    studio = entry.runtime_data
+    segments = [segment.entity_id for segment in strip.segments]
+    assert studio.segments_of(strip.entity_id) == segments
+    await act(hass, "activate", scene="Tokyo", area_id="living", dynamic=True)
+    colors = [segment.calls[-1]["xy_color"] for segment in strip.segments]
+    assert len(set(colors)) == 3
+    assert all("brightness" in segment.calls[-1] for segment in strip.segments)
+
+    # Colors flow along the strip.
+    await tick(hass, 16)
+    moved = [segment.calls[-1]["xy_color"] for segment in strip.segments]
+    assert moved[:2] == colors[1:]
+    assert all(segment.calls[-1]["transition"] == 4 for segment in strip.segments)
+    assert strip.entity_id in studio.sessions["living"].lamps
+
+    # A segment changed by hand stays as it is.
+    await light(hass, "turn_on", segments[1], hs_color=[120, 100])
+    assert strip.entity_id not in studio.sessions["living"].lamps
+    assert studio.active["living"]["dirty"]
+
+
+async def test_strip_in_own_scene(hass: HomeAssistant, entry, strip) -> None:
+    hues = (0, 120, 240)
+    for segment, hue in zip(strip.segments, hues, strict=True):
+        await light(hass, "turn_on", segment.entity_id, hs_color=[hue, 100])
+    await act(hass, "save_scene", name="Flag", area_id="living")
+    stored = entry.runtime_data.scenes[0]["lamps"][strip.entity_id]
+    assert [part["h"] % 360 for part in stored["seg"]] == pytest.approx(hues, abs=5)
+    saved = [segment.xy_color for segment in strip.segments]
+
+    # One color for the whole strip ends the gradient.
+    await light(hass, "turn_on", strip.entity_id, hs_color=[60, 100])
+    await act(hass, "save_scene", name="Plain", area_id="living")
+    assert "seg" not in entry.runtime_data.scenes[1]["lamps"][strip.entity_id]
+
+    await act(hass, "activate", scene="Flag")
+    for segment, xy in zip(strip.segments, saved, strict=True):
+        assert segment.calls[-1]["xy_color"] == pytest.approx(xy, abs=0.001)
+    await act(hass, "wander", area_id="living", interval=5, fade=1)
+    await tick(hass, 1)
+    assert strip.segments[0].calls[-1]["xy_color"] == pytest.approx(saved[1], abs=0.001)
+
+
+async def test_favorite(hass: HomeAssistant, entry, lamps) -> None:
+    studio = entry.runtime_data
+    favorite = studio.add_favorite("living", "tokyo")
+    assert studio.add_favorite("living", "tokyo") is favorite
+    await hass.async_block_till_done()
+    await hass.services.async_call(
+        "scene", "turn_on", {"entity_id": "scene.lichtstudio_living_tokyo"}
+    )
+    await hass.async_block_till_done()
+    assert "xy_color" in lamps["light.hue_1"].calls[-1]
+    assert studio.active["living"]["key"] == f"o:{favorite['id']}"
+
+    # The gallery scene of that name still works in other rooms.
+    assert not lamps["light.cheap"].calls
+    await act(hass, "activate", scene="Tokyo", area_id="office")
+    assert studio.active["office"]["key"] == "p:tokyo"
+
+    # Without the star the light goes on as a gallery scene.
+    await act(hass, "wander", area_id="living")
+    token = studio.delete_scene(favorite["id"])
+    assert studio.active["living"]["key"] == studio.sessions["living"].key == "p:tokyo"
+    assert studio.undo(token)
+
+    # Changed and kept, it becomes a scene of its own.
+    favorite = studio.scenes[0]
+    await act(hass, "activate", scene="Tokyo", area_id="living")
+    await light(hass, "turn_on", "light.hue_1", hs_color=[120, 100])
+    studio.overwrite_scene(favorite["id"])
+    assert "preset" not in favorite
+    assert set(favorite["lamps"]) == set(LIVING)
+
+
+async def test_scenes_are_grouped_by_room(hass: HomeAssistant, entry) -> None:
+    devices, registry = dr.async_get(hass), er.async_get(hass)
+    await act(hass, "save_scene", name="One", area_id="living")
+    await act(hass, "save_scene", name="Two", area_id="office")
+    await act(hass, "save_scene", name="Three", whole_home=True)
+
+    def names() -> set[str | None]:
+        found = dr.async_entries_for_config_entry(devices, entry.entry_id)
+        return {device.name for device in found}
+
+    assert names() == {
+        "Lichtstudio – Living",
+        "Lichtstudio – Office",
+        "Lichtstudio – Whole home",
+    }
+    device = devices.async_get(
+        registry.async_get("scene.lichtstudio_living_one").device_id
+    )
+    assert device.area_id == "living"
+
+    ar.async_get(hass).async_update("living", name="Lounge")
+    await hass.async_block_till_done()
+    assert "Lichtstudio – Lounge" in names()
+    entry.runtime_data.delete_scene(entry.runtime_data.find_scene("Two")["id"])
+    await hass.async_block_till_done()
+    assert "Lichtstudio – Office" not in names()
+
+    # An entity of version 0.1 moves to the new device and keeps its id.
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    old = devices.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, entry.entry_id)}
+    )
+    registry.async_update_entity("scene.lichtstudio_living_one", device_id=old.id)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    moved = registry.async_get("scene.lichtstudio_living_one")
+    assert moved.device_id == device.id
+    assert devices.async_get(old.id) is None
+
+
 def test_mix_goes_across_the_wheel() -> None:
     red, yellow = {"m": "c", "h": 0, "s": 100}, {"m": "c", "h": 60, "s": 100}
     assert mix(red, yellow, 0.5)["h"] == pytest.approx(30)
     assert mix(red, yellow, 1) == yellow
+
+
+def test_mix_of_a_strip() -> None:
+    red = {"m": "c", "h": 0, "s": 100}
+    end = {**red, "seg": [{"h": 0, "s": 100}, {"h": 60, "s": 100}]}
+    half = mix(red, end, 0.5)["seg"]
+    assert [part["h"] for part in half] == pytest.approx([0, 30])

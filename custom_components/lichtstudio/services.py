@@ -52,10 +52,14 @@ def _need_room(call: ServiceCall) -> str:
 async def _activate(call: ServiceCall) -> None:
     studio = get_studio(call.hass)
     name, room = call.data["scene"], _room(call)
-    if own := studio.find_scene(name, room) or studio.find_scene(name):
+    preset = studio.gallery.find(name)
+    own = studio.find_scene(name, room)
+    if own is None and (room is None or preset is None):
+        own = studio.find_scene(name)
+    if own:
         # An own scene knows its room.
         room, key = own["room"], f"o:{own['id']}"
-    elif preset := studio.gallery.find(name):
+    elif preset:
         room, key = _need_room(call), f"p:{preset.id}"
     else:
         raise ServiceValidationError(

@@ -7,7 +7,11 @@ from typing import Any
 from homeassistant.components.light import ATTR_TRANSITION
 from homeassistant.components.scene import Scene
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import (
+    area_registry as ar,
+    device_registry as dr,
+    entity_registry as er,
+)
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -21,12 +25,45 @@ async def async_setup_entry(
     entry: LichtstudioConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Keep one scene entity for each own scene."""
+    """Keep one scene entity for each own scene, grouped by room."""
     studio = entry.runtime_data
     entities: dict[str, OwnScene] = {}
 
     @callback
+    def sync_rooms() -> None:
+        """Keep one device for each room with scenes, it groups them everywhere."""
+        devices, registry = dr.async_get(hass), er.async_get(hass)
+        rooms = {scene["room"] for scene in studio.scenes}
+        wanted = {_identifier(entry.entry_id, room): room for room in rooms}
+        known = {
+            identifier
+            for device in dr.async_entries_for_config_entry(devices, entry.entry_id)
+            for identifier in device.identifiers
+        }
+        for identifier, room in wanted.items():
+            device = devices.async_get_or_create(
+                config_entry_id=entry.entry_id,
+                identifiers={identifier},
+                name=_device_name(studio, room),
+                entry_type=dr.DeviceEntryType.SERVICE,
+            )
+            if identifier not in known and ar.async_get(hass).async_get_area(room):
+                devices.async_update_device(device.id, area_id=room)
+            # Scenes of version 0.1 were all on one device.
+            for scene in studio.scenes:
+                if scene["room"] == room and (
+                    entity_id := registry.async_get_entity_id(
+                        "scene", DOMAIN, scene["id"]
+                    )
+                ):
+                    registry.async_update_entity(entity_id, device_id=device.id)
+        for device in dr.async_entries_for_config_entry(devices, entry.entry_id):
+            if not any(item in wanted for item in device.identifiers):
+                devices.async_remove_device(device.id)
+
+    @callback
     def sync() -> None:
+        sync_rooms()
         scenes = {scene["id"]: scene for scene in studio.scenes}
         registry = er.async_get(hass)
         for scene_id in [i for i in entities if i not in scenes]:
@@ -56,6 +93,14 @@ async def async_setup_entry(
     entry.async_on_unload(studio.listen(sync))
 
 
+def _identifier(entry_id: str, room: str) -> tuple[str, str]:
+    return (DOMAIN, f"{entry_id}_{room}")
+
+
+def _device_name(studio: Studio, room: str) -> str:
+    return f"Lichtstudio – {studio.room_name(room)}"
+
+
 class OwnScene(Scene):
     """A scene saved in Lichtstudio."""
 
@@ -69,8 +114,8 @@ class OwnScene(Scene):
         self._attr_unique_id = scene["id"]
         self._attr_name = scene["name"]
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)},
-            name="Lichtstudio",
+            identifiers={_identifier(entry_id, scene["room"])},
+            name=_device_name(studio, scene["room"]),
             entry_type=DeviceEntryType.SERVICE,
         )
 

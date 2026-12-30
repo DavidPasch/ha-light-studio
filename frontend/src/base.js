@@ -5,7 +5,7 @@ import { live } from "lit/directives/live.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { art, colorsOf } from "./art.js";
 import {
-  INTERVALS, answer, closest, duration, fadeStops, near, place, rgb, suggest, words,
+  INTERVALS, answer, closest, duration, fadeStops, gradient, mixed, near, place, rgb, suggest, words,
 } from "./color.js";
 import { loadGallery, subscribe } from "./store.js";
 import { styles } from "./styles.js";
@@ -23,8 +23,11 @@ const SOFT = "Sonnen-untergang Tropen-dämmerung Winter-schönheit Winter-sonnen
 const breakable = (n) => SOFT.reduce((a, [word, split]) => a.replace(word, split), n);
 
 const icon = (d, size = 24) =>
-  html`<svg aria-hidden="true" width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d=${d}></path></svg>`;
+  html`<svg aria-hidden="true" width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d=${d}></path></svg>`;
 export { icon };
+export const PENCIL = "M4 20h4L19 9l-4-4L4 16ZM13 7l4 4";
+const STAR = "m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8Z";
+const TRASH = "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13";
 
 export class LichtstudioBase extends LitElement {
   static styles = styles;
@@ -35,6 +38,7 @@ export class LichtstudioBase extends LitElement {
     gallery: { state: true },
     problem: { state: true },
     sel: { state: true },
+    part: { state: true }, // chosen segment of a light strip
     dlg: { state: true },
     q: { state: true },
     cat: { state: true },
@@ -88,7 +92,7 @@ export class LichtstudioBase extends LitElement {
       old.language !== this.hass.language ||
       old.themes !== this.hass.themes ||
       this.dlg?.kind === "pick" ||
-      this.view.lamps.some((l) => old.states[l.id] !== this.hass.states[l.id])
+      this.view.lamps.some((l) => [l.id, ...(l.segments ?? [])].some((id) => old.states[id] !== this.hass.states[id]))
     );
   }
 
@@ -107,7 +111,7 @@ export class LichtstudioBase extends LitElement {
     }
     if (this.view && !this.sel.some((id) => this.here().some((l) => l.id === id))) {
       const first = this.here().find((l) => l.color && l.on) ?? this.here().find((l) => !l.gone);
-      this.sel = first ? [first.id] : [];
+      this.choose(first ? [first.id] : []);
     }
   }
 
@@ -141,7 +145,7 @@ export class LichtstudioBase extends LitElement {
   roomName(id) {
     if (id === HOME) return this.T("Ganzes Haus", "Whole home");
     if (id === NONE) return this.T("Ohne Raum", "No room");
-    return this.hass.areas?.[id]?.name ?? id;
+    return this.hass.areas?.[id]?.name ?? this.view?.rooms?.[id] ?? id;
   }
 
   brand(id) {
@@ -172,12 +176,17 @@ export class LichtstudioBase extends LitElement {
       effects: a.effect_list ?? [],
       minK: a.min_color_temp_kelvin ?? 2000,
       maxK: a.max_color_temp_kelvin ?? 6500,
+      segments: conf.segments ?? [],
     };
     l.m = !l.dim ? "s" : COLOR.includes(a.color_mode) || (l.color && !l.temp) ? "c" : "w";
     if (a.brightness) l.b = Math.max(1, a.brightness / 2.55);
     if (l.m === "c" && a.hs_color) [l.h, l.s] = a.hs_color;
     if (l.m === "w" && a.color_temp_kelvin) l.k = a.color_temp_kelvin;
     if (a.effect && !PLAIN.includes(String(a.effect).toLowerCase())) l.fx = a.effect;
+    if (l.on && l.m === "c" && !l.fx && l.segments.length) {
+      const parts = l.segments.map((x) => this.hass.states[x]?.attributes.hs_color).filter(Boolean).map(([h, s]) => ({ h, s }));
+      if (parts.length === l.segments.length && mixed(parts)) l.seg = parts;
+    }
     const held = this.held.get(id);
     return held && held.until > Date.now() ? { ...l, ...held.light } : l;
   }
@@ -195,6 +204,10 @@ export class LichtstudioBase extends LitElement {
   }
 
   roomIds() {
+    return this.allRooms();
+  }
+
+  allRooms() {
     const used = new Set(this.view.lamps.map((l) => l.room));
     const areas = Object.keys(this.hass.areas ?? {}).filter((id) => used.has(id));
     return [...areas, ...(used.has(NONE) ? [NONE] : []), HOME];
@@ -207,7 +220,18 @@ export class LichtstudioBase extends LitElement {
   paint(l) {
     if (!l.on || l.gone) return "var(--disabled-text-color, #888)";
     if (l.fx) return RAINBOW;
-    return rgb(...place(l));
+    return l.seg ? gradient(l.seg) : rgb(...place(l));
+  }
+
+  // The color of each segment of a strip, all the same without a gradient.
+  parts(l) {
+    const [h, s] = place(l);
+    return l.seg ?? l.segments.map(() => ({ h, s }));
+  }
+
+  choose(ids, part) {
+    this.sel = ids;
+    this.part = part;
   }
 
   // --- commands ---
@@ -242,6 +266,10 @@ export class LichtstudioBase extends LitElement {
   // One command per lamp and moment, however fast a finger moves; the last one always counts.
   light(id, light, data) {
     this.hold(id, light);
+    this.#queue(id, light, data);
+  }
+
+  #queue(id, light, data) {
     const [domain] = id.split(".");
     const job = this.sending.get(id) ?? { data: {} };
     const service = light.on === false ? "turn_off" : "turn_on";
@@ -286,19 +314,29 @@ export class LichtstudioBase extends LitElement {
       const data = { hs_color: [Math.round(hue * 10) / 10, Math.round(sat * 10) / 10] };
       const plain = l.fx && l.effects.find((e) => PLAIN.includes(e.toLowerCase()));
       if (plain) data.effect = plain;
-      this.light(l.id, { on: true, m: "c", h: hue, s: sat, fx: undefined }, data);
+      this.light(l.id, { on: true, m: "c", h: hue, s: sat, fx: undefined, seg: undefined }, data);
     }
+  }
+
+  // Color a single segment, the others keep theirs.
+  setPart(id, part, h, s) {
+    const l = this.here().find((x) => x.id === id);
+    if (!l || l.gone) return;
+    const color = { h: ((h % 360) + 360) % 360, s: Math.max(0, Math.min(100, s)) };
+    const seg = this.parts(l).map((old, i) => (i === part ? color : old));
+    this.hold(id, { on: true, m: "c", h: seg[0].h, s: seg[0].s, fx: undefined, seg });
+    this.#queue(l.segments[part], { on: true }, { hs_color: [Math.round(color.h * 10) / 10, Math.round(color.s * 10) / 10] });
   }
 
   setWhite(l, k) {
     if (!l.temp || l.gone) return;
     const kelvin = Math.max(l.minK, Math.min(l.maxK, k));
-    this.light(l.id, { on: true, m: "w", k: kelvin, fx: undefined }, { color_temp_kelvin: kelvin });
+    this.light(l.id, { on: true, m: "w", k: kelvin, fx: undefined, seg: undefined }, { color_temp_kelvin: kelvin });
   }
 
   goRoom(id) {
     this.room = id;
-    this.sel = [];
+    this.choose([]);
   }
 
   scenesOf(room) {
@@ -309,6 +347,24 @@ export class LichtstudioBase extends LitElement {
     return this.view.active[this.room];
   }
 
+  // The gallery scene that is on, also when it was chosen as a favorite.
+  presetOn(room = this.room) {
+    const key = this.view.active[room]?.key ?? "";
+    return key.startsWith("p:") ? key.slice(2) : this.view.scenes.find((s) => `o:${s.id}` === key)?.preset;
+  }
+
+  favorite(preset) {
+    return this.scenesOf(this.room).find((s) => s.preset === preset);
+  }
+
+  star(p) {
+    const old = this.favorite(p.id);
+    const name = this.presetName(p);
+    const room = this.roomName(this.room);
+    if (old) this.change("scene/delete", { scene: old.id }, this.T(`${old.name} ist kein Favorit mehr`, `${old.name} is no longer a favorite`));
+    else this.change("scene/favorite", { room: this.room, preset: p.id }, this.T(`${name} ist jetzt Favorit in ${room}`, `${name} is now a favorite in ${room}`));
+  }
+
   async change(type, data, text) {
     const result = await this.send(type, data);
     if (result === undefined) return;
@@ -317,6 +373,15 @@ export class LichtstudioBase extends LitElement {
   }
 
   // --- building blocks ---
+
+  // One framed area of the page.
+  part_(title, actions, body, kind = "stack") {
+    return html`<section class="part"><header><h2>${title}</h2>${actions}</header><div class="body ${kind}">${body}</div></section>`;
+  }
+
+  tool(d, label, go) {
+    return html`<button class="tool" aria-label=${label} title=${label} @click=${go}>${icon(d, 18)}</button>`;
+  }
 
   slider({ label, value, min = 1, max = 100, step = 1, fill, text, disabled, set }) {
     return html`<input type="range" aria-label=${label} aria-valuetext=${text ?? nothing} min=${min} max=${max} step=${step}
@@ -339,14 +404,14 @@ export class LichtstudioBase extends LitElement {
       (lost ? this.T(`, ${lost} nicht erreichbar`, `, ${lost} unreachable`) : "");
     const name = this.roomName(this.room);
     return html`<div class="head">
-      <div class="grow" style="flex-basis: 170px">
+      <div class="grow" style="flex-basis: 150px">
         ${tag === "h1" ? html`<h1>${name}</h1>` : html`<h2>${name}</h2>`}
-        <div class="muted" style="margin-top: 4px">${info}</div>
+        <div class="muted">${info}</div>
       </div>
       <button class="pill" @click=${() => this.setOn(there, !on.length)}>
         ${on.length ? this.T("Alles aus", "All off") : this.T("Alles an", "All on")}</button>
-      <label class="line" style="flex: 1 1 280px">
-        <span>${this.T("Helligkeit", "Brightness")}</span>
+      <label class="line">
+        <span class="muted">${this.T("Helligkeit", "Brightness")}</span>
         ${this.slider({
           label: this.T("Helligkeit im Raum", "Brightness of the room"), value: bri || 1, disabled: !dim.length,
           fill: this.track(bri), set: (v) => dim.forEach((l) => this.setBri(l, (l.b * v) / bri)),
@@ -363,16 +428,27 @@ export class LichtstudioBase extends LitElement {
     const chosen = lit.filter((l) => this.sel.includes(l.id));
     const groups = chosen.length ? [{ lamps: chosen, sel: true }] : [];
     for (const l of lit.filter((x) => !this.sel.includes(x.id))) {
-      const same = groups.find((g) => !g.sel && near(place(g.lamps[0]), place(l)));
+      const same = !l.seg && groups.find((g) => !g.sel && !g.lamps[0].seg && near(place(g.lamps[0]), place(l)));
       if (same) same.lamps.push(l);
       else groups.push({ lamps: [l] });
     }
+    // A chosen strip shows a small pin for each segment, joined by a line.
+    const strip = chosen.length === 1 && (chosen[0].seg || this.part !== undefined) ? chosen[0] : undefined;
+    if (strip) {
+      groups.splice(0, 1, ...this.parts(strip).map((p, i) => ({ lamps: [strip], at: [p.h, p.s], index: i, sel: i === this.part })));
+    }
+    const spot = ([h, s]) => {
+      const a = (h * Math.PI) / 180;
+      const r = (Math.min(100, s) / 100) * 45;
+      return [50 + r * Math.sin(a), 50 - r * Math.cos(a)];
+    };
+    const color = (ids, part, h, s) => (part === undefined ? this.setColor(ids, h, s) : this.setPart(ids[0], part, h, s));
     const move = (e) => {
       if (!this.drag) return;
       const box = this.renderRoot.querySelector(".wheel").getBoundingClientRect();
       const x = (e.clientX - box.left) / box.width - 0.5;
       const y = (e.clientY - box.top) / box.height - 0.5;
-      this.setColor(this.drag, (Math.atan2(x, -y) * 180) / Math.PI, (Math.hypot(x, y) / 0.45) * 100);
+      color(this.drag, this.part, (Math.atan2(x, -y) * 180) / Math.PI, (Math.hypot(x, y) / 0.45) * 100);
     };
     const down = (e) => {
       const pin = e.target.closest(".pin");
@@ -381,28 +457,30 @@ export class LichtstudioBase extends LitElement {
         : this.here().filter((l) => this.sel.includes(l.id) && l.color && !l.gone).map((l) => l.id);
       if (!ids.length) return;
       this.drag = ids;
-      this.sel = ids;
+      if (pin) this.choose(ids, pin.dataset.part ? +pin.dataset.part : undefined);
+      else this.sel = ids;
       e.currentTarget.setPointerCapture(e.pointerId);
       if (!pin) move(e);
     };
     const up = () => { this.drag = undefined; };
-    const key = (e, ids, [h, s]) => {
+    const key = (e, ids, part, [h, s]) => {
       const step = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key];
       if (!step) return;
       e.preventDefault();
-      this.sel = ids;
-      this.setColor(ids, h + step[0], s + step[1]);
+      this.choose(ids, part);
+      color(ids, part, h + step[0], s + step[1]);
     };
     return html`<div class="wheel" @pointerdown=${down} @pointermove=${move} @pointerup=${up} @pointercancel=${up}>
+      ${strip ? html`<svg aria-hidden="true" viewBox="0 0 100 100"><polyline fill="none" stroke="#fff" stroke-width=".5" stroke-opacity=".75" points=${this.parts(strip).map((p) => spot([p.h, p.s]).join(",")).join(" ")}></polyline></svg>` : nothing}
       ${groups.map((g) => {
-        const q = place(g.lamps[0]);
-        const a = (q[0] * Math.PI) / 180;
-        const r = (Math.min(100, q[1]) / 100) * 45;
+        const q = g.at ?? place(g.lamps[0]);
+        const [left, top] = spot(q);
         const ids = g.lamps.map((l) => l.id);
-        const names = g.lamps.map((l) => l.name).join(", ");
-        return html`<button class="pin ${g.sel ? "sel" : ""}" data-ids=${ids.join(" ")} aria-label=${names} title=${names}
-          style=${styleMap({ left: `${50 + r * Math.sin(a)}%`, top: `${50 - r * Math.cos(a)}%`, background: rgb(...q) })}
-          @keydown=${(e) => key(e, ids, q)} @click=${() => { this.sel = ids; }}>${ids.length > 1 ? ids.length : ""}</button>`;
+        const part = g.index;
+        const names = g.lamps.map((l) => l.name).join(", ") + (part === undefined ? "" : this.T(`, Abschnitt ${part + 1}`, `, segment ${part + 1}`));
+        return html`<button class="pin ${g.sel ? "sel" : ""} ${part === undefined ? "" : "sec"}" data-ids=${ids.join(" ")} data-part=${part ?? ""} aria-label=${names} title=${names}
+          style=${styleMap({ left: `${left}%`, top: `${top}%`, background: part === undefined ? this.paint(g.lamps[0]) : rgb(...q) })}
+          @keydown=${(e) => key(e, ids, part, q)} @click=${() => this.choose(ids, part)}>${part === undefined ? (ids.length > 1 ? ids.length : "") : part + 1}</button>`;
       })}
     </div>`;
   }
@@ -410,17 +488,21 @@ export class LichtstudioBase extends LitElement {
   chosen() {
     const all = this.here().filter((l) => this.sel.includes(l.id) && !l.gone);
     const l = all[0];
-    if (!l) return html`<div class="box lamp muted">${this.T("Gerade ist keine Lampe erreichbar.", "No lamp can be reached right now.")}</div>`;
+    if (!l) return html`<div class="chosen muted">${this.T("Gerade ist keine Lampe erreichbar.", "No lamp can be reached right now.")}</div>`;
     const b = Math.round(l.b ?? 1);
     const k = l.k ?? 2700;
-    return html`<div class="box lamp">
+    return html`<div class="chosen">
       <div class="line">
-        <div class="grow"><div class="strong" style="font-size: 19px">${all.length > 1 ? this.T(`${all.length} Lampen`, `${all.length} lamps`) : l.name}</div>
+        <div class="grow"><div class="strong">${all.length > 1 ? this.T(`${all.length} Lampen`, `${all.length} lamps`) : l.name}</div>
           <div class="muted">${all.length > 1 ? all.map((x) => x.name).join(", ") : `${this.brand(l.id)} · ${words(l, this.de)}`}</div></div>
         <button class="switch" role="switch" aria-checked=${String(l.on)} aria-label=${l.name} @click=${() => this.setOn(all, !l.on)}><i></i></button>
       </div>
+      ${all.length === 1 && l.segments.length ? html`<div class="line" role="group" aria-label=${this.T("Abschnitte", "Segments")}>
+        <div class="strip">${this.parts(l).map((p, i) => html`<button aria-pressed=${String(this.part === i)} aria-label=${this.T(`Abschnitt ${i + 1}`, `Segment ${i + 1}`)}
+          @click=${() => this.choose([l.id], this.part === i ? undefined : i)}><i style=${styleMap({ background: l.on ? rgb(p.h, p.s) : "var(--track)" })}></i>${i + 1}</button>`)}</div>
+        <button class="link" aria-pressed=${String(this.part === undefined)} ?disabled=${this.part === undefined} @click=${() => this.choose([l.id])}>${this.T("Ganzes Band", "Whole strip")}</button></div>` : nothing}
       ${l.dim ? html`<label class="line"><span>${this.T("Helligkeit", "Brightness")}</span>${this.slider({
-        label: this.T("Helligkeit", "Brightness"), value: b, fill: this.track(l.on ? b : 0, l.on && !l.fx ? this.paint(l) : undefined),
+        label: this.T("Helligkeit", "Brightness"), value: b, fill: this.track(l.on ? b : 0, l.on && !l.fx ? rgb(...place(l)) : undefined),
         set: (v) => all.forEach((x) => this.setBri(x, v)),
       })}<span class="num">${l.on ? `${b} %` : this.T("Aus", "Off")}</span></label>` : nothing}
       ${l.temp ? html`<label class="line"><span>${this.T("Weißton", "White")}</span>${this.slider({
@@ -445,25 +527,46 @@ export class LichtstudioBase extends LitElement {
     })}></span>`);
   }
 
+  // The whole home shows the scenes of all rooms, one group for each room.
+  sceneRooms() {
+    if (this.room !== HOME) return [this.room];
+    const used = new Set(this.view.scenes.map((s) => s.room));
+    return [...new Set([HOME, ...this.allRooms(), ...used])].filter((id) => used.has(id));
+  }
+
   ownScenes() {
-    const scenes = this.scenesOf(this.room);
-    const active = this.active;
-    const current = scenes.find((s) => `o:${s.id}` === active?.key);
+    const rooms = this.sceneRooms().filter((id) => this.scenesOf(id).length);
+    const titled = this.room === HOME;
+    return this.part_(this.T("Favoriten", "Favorites"),
+      html`<button class="link" @click=${() => { this.dlg = { kind: "save", name: "", skip: {} }; }}>${this.T("Aktuelles Licht speichern", "Save current light")}</button>`,
+      rooms.length ? rooms.map((id) => html`<div role="group" aria-label=${this.roomName(id)}>${titled ? html`<h3>${this.roomName(id)}</h3>` : nothing}${this.sceneGroup(id)}</div>`)
+        : html`<div class="muted">${this.T("Noch keine Favoriten. Tippe in der Galerie auf einen Stern oder stell die Lampen ein und speichere das Licht.", "No favorites yet. Tap a star in the gallery, or set the lamps and save the light.")}</div>`);
+  }
+
+  // For the small card: the scenes of the room to choose from and nothing else.
+  favoritesOnly() {
+    const rooms = this.sceneRooms().filter((id) => this.scenesOf(id).length);
+    if (!rooms.length) return html`<div class="muted" style="margin-top: 10px">${this.T("Noch keine Favoriten. Lege sie auf der Seite Lichtstudio an.", "No favorites yet. Add them on the Lichtstudio page.")}</div>`;
+    return html`<div style="margin-top: 12px">${rooms.map((id) => html`${this.room === HOME ? html`<h3>${this.roomName(id)}</h3>` : nothing}${this.sceneGroup(id, true)}`)}</div>`;
+  }
+
+  sceneGroup(room, plain) {
+    const scenes = this.scenesOf(room);
+    const active = this.view.active[room];
+    const preset = this.presetOn(room);
+    const current = scenes.find((s) => `o:${s.id}` === active?.key) ?? scenes.find((s) => preset && s.preset === preset);
     const managed = new Set(this.view.lamps.map((l) => l.id));
-    return html`<section class="stack">
-      <div class="between"><h2>${this.T("Meine Szenen", "My scenes")}</h2>
-        <button class="pill main" @click=${() => { this.dlg = { kind: "save", name: "", skip: {} }; }}>${this.T("Aktuelles Licht speichern", "Save current light")}</button></div>
-      ${scenes.length ? html`<div class="own">${scenes.map((s) => {
-        const lights = Object.entries(s.lamps).filter(([id]) => managed.has(id)).map(([, l]) => l);
-        return html`<button class="box" aria-pressed=${String(s === current)} @click=${() => this.send("activate", { room: this.room, key: `o:${s.id}` })}>
-          <span class="bars" aria-hidden="true">${this.bars(lights)}</span><span class="strong">${s.name}</span>
-          <span class="small">${this.T(`${lights.length} ${lights.length === 1 ? "Lampe" : "Lampen"}`, `${lights.length} ${lights.length === 1 ? "lamp" : "lamps"}`)}</span></button>`;
-      })}</div>` : html`<div class="muted">${this.T("Noch keine Szene für diesen Raum. Stell die Lampen ein und speichere das Licht.", "No scene for this room yet. Set the lamps and save the light.")}</div>`}
-      ${current ? html`<div class="line" style="flex-wrap: wrap"><span class="grow muted" style="flex-basis: 160px">${current.name} ${active.dirty ? this.T("wurde verändert", "was changed") : this.T("ist aktiv", "is active")}</span>
-        ${active.dirty && !active.wandering ? html`<button class="pill" @click=${() => this.change("scene/overwrite", { scene: current.id }, this.T(`${current.name} gespeichert`, `${current.name} saved`))}>${this.T("Änderung übernehmen", "Keep change")}</button>` : nothing}
-        <button class="pill" @click=${() => { this.dlg = { kind: "rename", scene: current.id, name: current.name }; }}>${this.T("Umbenennen", "Rename")}</button>
-        <button class="pill" @click=${() => this.change("scene/delete", { scene: current.id }, this.T(`${current.name} gelöscht`, `${current.name} deleted`))}>${this.T("Löschen", "Delete")}</button></div>` : nothing}
-    </section>`;
+    return html`<div class="own">${scenes.map((s) => {
+      const p = this.gallery.byId[s.preset];
+      const lights = Object.entries(s.lamps).filter(([id]) => managed.has(id)).map(([, l]) => l);
+      return html`<button aria-pressed=${String(s === current)} @click=${() => this.send("activate", { room, key: `o:${s.id}` })}>
+        ${p ? html`<span class="mini" style=${styleMap({ background: art(p).bg })}>${this.picture(p)}</span>` : html`<span class="bars" aria-hidden="true">${this.bars(lights)}</span>`}<span class="strong">${this.de ? breakable(s.name) : s.name}</span>
+        <span class="small">${p ? this.T("Galerie", "Gallery") : this.T(`${lights.length} ${lights.length === 1 ? "Lampe" : "Lampen"}`, `${lights.length} ${lights.length === 1 ? "lamp" : "lamps"}`)}</span></button>`;
+    })}</div>
+    ${current && !plain ? html`<div class="edit"><span class="grow muted" style="flex-basis: 130px">${current.name} ${active.dirty ? this.T("wurde verändert", "was changed") : this.T("ist aktiv", "is active")}</span>
+      ${active.dirty && !active.wandering && active.key === `o:${current.id}` ? html`<button class="link" @click=${() => this.change("scene/overwrite", { scene: current.id }, this.T(`${current.name} gespeichert`, `${current.name} saved`))}>${this.T("Änderung übernehmen", "Keep change")}</button>` : nothing}
+      ${this.tool(PENCIL, this.T("Umbenennen", "Rename"), () => { this.dlg = { kind: "rename", scene: current.id, name: current.name }; })}
+      ${this.tool(TRASH, this.T("Löschen", "Delete"), () => this.change("scene/delete", { scene: current.id }, this.T(`${current.name} gelöscht`, `${current.name} deleted`)))}</div>` : nothing}`;
   }
 
   // --- wandering colors ---
@@ -492,20 +595,20 @@ export class LichtstudioBase extends LitElement {
       : duration(fade, this.de) + (fade >= set.interval ? this.T(", fließt ohne Pause", ", flows without a pause") : "");
     const slow = active?.wandering && active.interval > set.interval + 0.05;
     const still = set.dynamic && active && !active.wandering && !this.pace.room && this.here().some((l) => l.on);
-    return html`<div class="stack" style="gap: 6px">
-      <label class="line" style="min-height: 44px; font-size: 15px; cursor: pointer"><input type="checkbox" .checked=${live(!!set.dynamic)}
-        @change=${(e) => this.setPace({ dynamic: e.target.checked })}>${this.T("Farben wandern lassen", "Let colors wander")}</label>
-      ${set.dynamic ? html`<div class="box pace">
-        <label><span class="between" style="flex-wrap: nowrap"><span class="strong">${this.T("Neue Farben", "New colors")}</span><span class="muted">${every}</span></span>
-          <span class="line small">${this.T("Langsam", "Slow")}${this.slider({ label: this.T("Neue Farben", "New colors"), text: every, value: i, min: 0, max: INTERVALS.length - 1,
-            fill: this.track((i / (INTERVALS.length - 1)) * 100), set: (v) => this.setPace({ interval: INTERVALS[v] }) })}${this.T("Schnell", "Fast")}</span></label>
-        <label><span class="between" style="flex-wrap: nowrap"><span class="strong">${this.T("Überblenden", "Fade")}</span><span class="muted">${turn}</span></span>
-          <span class="line small">${this.T("Hart", "Hard")}${this.slider({ label: this.T("Überblenden", "Fade"), text: turn, value: f, min: 0, max: stops.length - 1,
-            fill: this.track((f / (stops.length - 1)) * 100), set: (v) => this.setPace({ fade: stops[v] }) })}${this.T("Weich", "Soft")}</span></label>
-        ${slow ? html`<div class="small" style="padding-bottom: 8px">${this.T(`Bei so vielen Lampen wechseln die Farben alle ${duration(active.interval, true)}, damit das Funknetz mitkommt.`, `With this many lamps colors change every ${duration(active.interval, false)} so that the radio network keeps up.`)}</div>` : nothing}
-        ${still ? html`<div class="small" style="padding-bottom: 8px">${this.T("Diese Szene hat nur eine Farbe, hier wandert nichts.", "This scene has one color only, nothing wanders here.")}</div>` : nothing}
+    const row = (title, value, from, to, slider) => html`<label><span class="between" style="flex-wrap: nowrap"><span>${title}</span><span class="muted">${value}</span></span>
+      <span class="line small">${from}${slider}${to}</span></label>`;
+    const title = this.T("Farben wandern lassen", "Let colors wander");
+    return html`<section class="part"><header style=${set.dynamic ? "" : "border-color: transparent"}><h2>${title}</h2>
+        <button class="switch" role="switch" aria-checked=${String(!!set.dynamic)} aria-label=${title} @click=${() => this.setPace({ dynamic: !set.dynamic })}><i></i></button></header>
+      ${set.dynamic ? html`<div class="body pace">
+        ${row(this.T("Neue Farben", "New colors"), every, this.T("Langsam", "Slow"), this.T("Schnell", "Fast"), this.slider({ label: this.T("Neue Farben", "New colors"), text: every, value: i, min: 0, max: INTERVALS.length - 1,
+          fill: this.track((i / (INTERVALS.length - 1)) * 100), set: (v) => this.setPace({ interval: INTERVALS[v] }) }))}
+        ${row(this.T("Überblenden", "Fade"), turn, this.T("Hart", "Hard"), this.T("Weich", "Soft"), this.slider({ label: this.T("Überblenden", "Fade"), text: turn, value: f, min: 0, max: stops.length - 1,
+          fill: this.track((f / (stops.length - 1)) * 100), set: (v) => this.setPace({ fade: stops[v] }) }))}
+        ${slow ? html`<div class="small">${this.T(`Bei so vielen Lampen wechseln die Farben alle ${duration(active.interval, true)}, damit das Funknetz mitkommt.`, `With this many lamps colors change every ${duration(active.interval, false)} so that the radio network keeps up.`)}</div>` : nothing}
+        ${still ? html`<div class="small">${this.T("Diese Szene hat nur eine Farbe, hier wandert nichts.", "This scene has one color only, nothing wanders here.")}</div>` : nothing}
       </div>` : nothing}
-    </div>`;
+    </section>`;
   }
 
   // --- gallery ---
@@ -536,32 +639,48 @@ export class LichtstudioBase extends LitElement {
 
   nowPlaying() {
     const active = this.active;
-    const p = active?.key.startsWith("p:") && this.gallery.byId[active.key.slice(2)];
+    const p = this.gallery.byId[this.presetOn()];
     if (!p || active.dirty) return nothing;
     const from = p.source === "hue" ? `Hue: ${p.en}` : this.T("Eigene Kreation", "Made for Lichtstudio");
-    return html`<div class="box now"><span class="grow" style="flex-basis: 130px"><span class="strong" style="display: block">${this.presetName(p)}</span>
+    return html`<div class="now"><span class="grow" style="flex-basis: 130px"><span class="strong" style="display: block">${this.presetName(p)}</span>
       <span class="small">${from}${p.day ? this.T(", Verlauf nachempfunden", ", course recreated") : ""}</span></span>
       <span class="dots" aria-hidden="true">${colorsOf(p).map((q) => html`<span style=${styleMap({ background: rgb(...q) })}></span>`)}</span>
-      ${p.colors ? html`<button class="link" @click=${() => this.send("shuffle", { room: this.room })}>${this.T("Farben neu mischen", "Shuffle colors")}</button>` : nothing}</div>`;
+      ${p.colors ? html`<button class="link" @click=${() => this.send("shuffle", { room: this.room })}>${this.T("Farben neu mischen", "Shuffle colors")}</button>` : nothing}${this.starButton(p, 18, "tool")}</div>`;
+  }
+
+  galleryPart() {
+    return this.part_(this.T("Szenengalerie", "Scene gallery"), nothing, html`${this.find()}${this.nowPlaying()}${this.tiles()}`);
   }
 
   tiles() {
-    const key = this.active?.key;
-    return guard([this.gallery, this.q, this.cat, key, this.room, this.de], () => {
+    const on = this.presetOn();
+    const stars = this.scenesOf(this.room).map((s) => s.preset ?? "").join();
+    return guard([this.gallery, this.q, this.cat, on, stars, this.room, this.de], () => {
       const groups = this.galleryGroups();
       if (!groups.length) return html`<div class="muted">${this.T("Keine Szene mit diesem Namen gefunden.", "No scene with this name found.")}</div>`;
       return groups.map((g) => html`<div role="group" aria-label=${this.de ? g.de : g.en}>
         <h3>${this.de ? g.de : g.en}<span>${g.id === "24_hours" ? this.T(" (Verlauf nachempfunden)", " (course recreated)") : g.id === "lichtstudio" ? this.T(" (eigene Szenen)", " (scenes of its own)") : ""}</span></h3>
-        <div class="tiles">${g.items.map((p) => this.tile(p, key === `p:${p.id}`))}</div></div>`);
+        <div class="tiles">${g.items.map((p) => this.tile(p, on === p.id))}</div></div>`);
     });
+  }
+
+  picture(p) {
+    const a = art(p);
+    return html`<svg aria-hidden="true" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><path d=${a.stars} stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".85"></path><circle cx=${a.cx} cy=${a.cy} r=${a.r} fill=${a.c0}></circle><path d=${a.p1} fill=${a.c1}></path><path d=${a.p2} fill=${a.c2}></path><path d=${a.p3} fill=${a.c3}></path></svg>`;
+  }
+
+  starButton(p, size, look) {
+    const on = !!this.favorite(p.id);
+    const label = this.T(`${p.de} als Favorit`, `${p.en} as favorite`);
+    return html`<button class="star ${look}" aria-pressed=${String(on)} aria-label=${label} title=${on ? this.T("Kein Favorit mehr", "Remove from favorites") : this.T("Als Favorit merken", "Add to favorites")} @click=${() => this.star(p)}>${icon(STAR, size)}</button>`;
   }
 
   tile(p, on) {
     const a = art(p);
-    return html`<button class="tile" aria-pressed=${String(on)} title=${p.en} style=${styleMap({ background: a.bg })}
+    return html`<div class="slot"><button class="tile" aria-pressed=${String(on)} title=${p.en} style=${styleMap({ background: a.bg })}
       @click=${() => this.send("activate", { room: this.room, key: `p:${p.id}` })}>
-      <svg aria-hidden="true" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><path d=${a.stars} stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".85"></path><circle cx=${a.cx} cy=${a.cy} r=${a.r} fill=${a.c0}></circle><path d=${a.p1} fill=${a.c1}></path><path d=${a.p2} fill=${a.c2}></path><path d=${a.p3} fill=${a.c3}></path></svg>
-      <b>${this.de ? breakable(p.de) : p.en}</b>${p.day ? html`<em>${this.T("24 Std.", "24 h")}</em>` : nothing}</button>`;
+      ${this.picture(p)}
+      <b>${this.de ? breakable(p.de) : p.en}</b>${p.day ? html`<em>${this.T("24 Std.", "24 h")}</em>` : nothing}</button>${this.starButton(p, 14, "")}</div>`;
   }
 
   toastBox() {
@@ -569,7 +688,7 @@ export class LichtstudioBase extends LitElement {
     const { text, undo } = this.toast;
     return html`<div class="toast" role="status"><div><span>${text}</span>
       ${undo ? html`<button class="link" @click=${async () => { this.toast = undefined; await this.send("undo", { undo }); }}>${this.T("Rückgängig", "Undo")}</button>` : nothing}
-      <button style="width: 44px" aria-label=${this.T("Meldung schließen", "Close message")} @click=${() => { this.toast = undefined; }}>${icon("M6 6 18 18M18 6 6 18", 20)}</button></div></div>`;
+      ${this.tool("M6 6 18 18M18 6 6 18", this.T("Meldung schließen", "Close message"), () => { this.toast = undefined; })}</div></div>`;
   }
 
   // --- dialogs ---
@@ -606,7 +725,7 @@ export class LichtstudioBase extends LitElement {
     return html`<dialog aria-label=${title} @cancel=${close} @close=${close} @click=${(e) => { if (e.target.localName === "dialog") close(); }}>
       <header><h2>${title}</h2>${text ? html`<div class="muted">${text}</div>` : nothing}</header>
       <main>${body}</main>
-      <footer><button class="pill line-only" @click=${close}>${this.T("Abbrechen", "Cancel")}</button>
+      <footer><button class="pill" @click=${close}>${this.T("Abbrechen", "Cancel")}</button>
         ${go ? html`<button class="pill main" ?disabled=${stop} @click=${go}>${goText}</button>` : nothing}</footer></dialog>`;
   }
 
@@ -615,14 +734,14 @@ export class LichtstudioBase extends LitElement {
   }
 
   nameField(label, placeholder = "") {
-    return html`<label class="stack strong" style="gap: 6px; font-size: 15px">${label}<input class="field" type="text" maxlength="80" placeholder=${placeholder}
+    return html`<label class="stack" style="gap: 5px; font-size: 13px">${label}<input class="field" type="text" maxlength="80" placeholder=${placeholder}
       .value=${live(this.dlg.name)} @input=${(e) => this.set({ name: e.target.value })}></label>`;
   }
 
   roomChips() {
     const areas = Object.values(this.hass.areas ?? {}).map((a) => a.area_id);
-    return html`<div class="strong" style="font-size: 15px">${this.T("Raum", "Room")}</div><div class="chips">${[...areas, NONE].map((id) =>
-      html`<button class="pill line-only" aria-pressed=${String(this.dlg.room === id)} @click=${() => this.set({ room: id })}>${this.roomName(id)}</button>`)}</div>`;
+    return html`<div style="font-size: 13px">${this.T("Raum", "Room")}</div><div class="chips">${[...areas, NONE].map((id) =>
+      html`<button class="pill" aria-pressed=${String(this.dlg.room === id)} @click=${() => this.set({ room: id })}>${this.roomName(id)}</button>`)}</div>`;
   }
 
   dlg_pick(d) {
@@ -648,7 +767,7 @@ export class LichtstudioBase extends LitElement {
 
   // Scenes that have to be asked about when a lamp comes into a room.
   open(d) {
-    return this.view.scenes.filter((s) => (s.room === d.room || s.room === HOME) && !(d.lamp.id in s.lamps));
+    return this.view.scenes.filter((s) => !s.preset && (s.room === d.room || s.room === HOME) && !(d.lamp.id in s.lamps));
   }
 
   dlg_place(d) {
@@ -672,7 +791,7 @@ export class LichtstudioBase extends LitElement {
     await this.change("lamp/add", data, this.T(`${name.trim()} hinzugefügt`, `${name.trim()} added`) +
       (count ? this.T(`, in ${count} ${count === 1 ? "Szene" : "Szenen"} eingebaut`, `, part of ${count} ${count === 1 ? "scene" : "scenes"} now`) : ""));
     this.goRoom(room);
-    this.sel = [lamp.id];
+    this.choose([lamp.id]);
   }
 
   dlg_ask(d) {
@@ -688,7 +807,7 @@ export class LichtstudioBase extends LitElement {
       const pick = (c) => this.set({ choices: { ...d.choices, [s.id]: c } });
       const opt = (on, label, text, background, c) => html`<button class="opt ${text ? "txt" : ""}" aria-pressed=${String(on)} aria-label=${label} title=${label}
         style=${styleMap(background ? { background } : {})} @click=${() => pick(c)}>${text}</button>`;
-      return html`<div class="ask"><div class="line" style="align-items: flex-end"><div class="grow"><div class="strong" style="font-size: 17px">${s.name}${s.room === HOME ? this.T(" (ganzes Haus)", " (whole home)") : ""}</div>
+      return html`<div class="ask"><div class="line" style="align-items: flex-end"><div class="grow"><div class="strong">${s.name}${s.room === HOME ? this.T(" (ganzes Haus)", " (whole home)") : ""}</div>
           <div class="muted">${light ? `${name}: ${words(light, this.de)}` : this.T("Lampe bleibt, wie sie ist", "Lamp stays as it is")}</div></div>
           <div class="bars" aria-hidden="true">${this.bars(lightsOf(s))}${light ? html`<span style=${styleMap({ flex: "0 0 14px", height: light.on ? `${Math.max(8, light.b ?? 60)}%` : "4px", background: this.paint(light), boxShadow: "0 0 0 2px var(--text)" })}></span>` : nothing}</div></div>
         <div class="chips">
@@ -738,11 +857,11 @@ export class LichtstudioBase extends LitElement {
     const known = this.scenesOf(this.room).some((s) => s.name.toLowerCase() === d.name.trim().toLowerCase());
     return {
       title: this.T("Aktuelles Licht speichern", "Save current light"),
-      text: this.T("Abgewählte Lampen fasst die Szene später nicht an.", "The scene leaves alone the lamps you uncheck."),
+      text: this.T(`Kommt in die Gruppe „${this.roomName(this.room)}“. Abgewählte Lampen fasst die Szene später nicht an.`, `Goes into the group “${this.roomName(this.room)}”. The scene leaves alone the lamps you uncheck.`),
       body: html`${this.nameField(this.T("Name der Szene", "Name of the scene"), this.T("z. B. Spieleabend", "e.g. Game night"))}
         ${known ? html`<div class="small">${this.T("Diese Szene gibt es schon, sie wird ersetzt.", "This scene exists already, it will be replaced.")}</div>` : nothing}
         <div class="checks">${lamps.map((l) => html`<label><input type="checkbox" .checked=${live(!d.skip[l.id])} @change=${(e) => this.set({ skip: { ...d.skip, [l.id]: !e.target.checked } })}>
-          <span class="dot" style=${styleMap({ background: this.paint(l) })}></span><span class="grow"><span class="strong" style="display: block; font-size: 15px">${l.name}</span><span class="small">${words(l, this.de)}</span></span></label>`)}</div>`,
+          <span class="dot" style=${styleMap({ background: this.paint(l) })}></span><span class="grow"><span style="display: block">${l.name}</span><span class="small">${words(l, this.de)}</span></span></label>`)}</div>`,
       stop: !d.name.trim() || !chosen.length,
       goText: this.T(`${chosen.length} ${chosen.length === 1 ? "Lampe" : "Lampen"} speichern`, `Save ${chosen.length} ${chosen.length === 1 ? "lamp" : "lamps"}`),
       go: () => this.change("scene/save", { room: this.room, name: d.name.trim(), lamps: chosen.map((l) => l.id) }, this.T(`${d.name.trim()} gespeichert`, `${d.name.trim()} saved`)),

@@ -7,11 +7,12 @@ A stored light is a small dict:
   h, s  hue and saturation of a color, xy its exact value if the lamp reports it
   k     color temperature in kelvin of a white
   fx    effect of the lamp
+  seg   colors along a light strip with segments, each with h, s and maybe xy
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 import math
 from typing import Any
@@ -63,6 +64,8 @@ class Caps:
     min_k: int = 2000
     max_k: int = 6500
     effects: tuple[str, ...] = ()
+    # Parts of a gradient light strip that can have their own colors.
+    segments: int = 0
 
 
 def available(state: State | None) -> bool:
@@ -125,6 +128,31 @@ def capture(state: State | None) -> Light | None:
     return light
 
 
+def point(light: Mapping[str, Any]) -> Light:
+    """Return only the color of a light, the way segments store it."""
+    return {key: light[key] for key in ("h", "s", "xy") if key in light}
+
+
+def capture_segments(states: Iterable[State]) -> list[Light] | None:
+    """Read the colors along a strip, None if it shows a single color."""
+    colors = []
+    for state in states:
+        light = capture(state)
+        if light is None or "h" not in light:
+            return None
+        colors.append(point(light))
+    if len({(color["h"], color["s"]) for color in colors}) < 2:
+        return None
+    return colors
+
+
+def spread(colors: list[Light], count: int) -> list[Light]:
+    """Fit the colors along a strip to a strip with another number of segments."""
+    if len(colors) == count or not colors:
+        return colors
+    return [colors[index * len(colors) // count] for index in range(count)]
+
+
 def kelvin_for(light: Mapping[str, Any]) -> int:
     """Return the white that comes closest to a color."""
     if (kelvin := light.get("k")) is not None:
@@ -180,6 +208,16 @@ def mix(start: Mapping[str, Any], end: Mapping[str, Any], share: float) -> Light
     light = dict(end)
     if "b" in start and "b" in end:
         light["b"] = max(1.0, start["b"] + (end["b"] - start["b"]) * share)
+    if ("seg" in start or "seg" in end) and "h" in start and "h" in end:
+        count = len(end.get("seg") or start["seg"])
+        pairs = zip(
+            spread(start.get("seg") or [point(start)], count),
+            end.get("seg") or [point(end)] * count,
+            strict=True,
+        )
+        light["seg"] = [
+            point(mix({"m": "c", **a}, {"m": "c", **b}, share)) for a, b in pairs
+        ]
     first, last = _wheel(start), _wheel(end)
     if first and last:
         x, y = (a + (b - a) * share for a, b in zip(first, last, strict=True))
