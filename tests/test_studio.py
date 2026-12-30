@@ -303,6 +303,12 @@ async def test_strip_in_own_scene(hass: HomeAssistant, entry, strip) -> None:
     await act(hass, "save_scene", name="Plain", area_id="living")
     assert "seg" not in entry.runtime_data.scenes[1]["lamps"][strip.entity_id]
 
+    # From the scene it goes to the segments, because a change of mode flashes.
+    strip.calls.clear()
+    await act(hass, "activate", scene="Plain")
+    assert not strip.calls
+    assert len({segment.calls[-1]["xy_color"] for segment in strip.segments}) == 1
+
     await act(hass, "activate", scene="Flag")
     for segment, xy in zip(strip.segments, saved, strict=True):
         assert segment.calls[-1]["xy_color"] == pytest.approx(xy, abs=0.001)

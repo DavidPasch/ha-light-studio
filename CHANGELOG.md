@@ -5,6 +5,9 @@
 ### Changed
 - Lichtstudio is now called **Light Studio**. The integration is `light_studio`, its actions are `light_studio.*`, the page is `/light-studio` and the card is `custom:ha-light-studio-card`
 
+### Fixed
+- Hue gradient strips flashed when a scene with one color for the strip was followed by a scene with a color for each segment
+
 ### Upgrading from Lichtstudio
 1. Copy the folder `light_studio` to `custom_components`, keep the old folder `lichtstudio` for now and restart Home Assistant
 2. Add the integration "Light Studio". It takes over lamps, favorites and settings

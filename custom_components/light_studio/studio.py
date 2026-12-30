@@ -1081,8 +1081,13 @@ class Studio:
         """Switch a lamp on, a strip with a color for each of its segments.
 
         Commands to all segments at the same moment reach the Hue bridge as one.
+        A single color goes to the segments too: Hue strips flash when they change
+        from one color for the whole strip to colors for the segments.
         """
-        segments = self._segment_states(lamp) if light.get("seg") else []
+        colors = light.get("seg")
+        if not colors and light.get("m") == "c" and "h" in light and "fx" not in light:
+            colors = [point(light)]
+        segments = self._segment_states(lamp) if colors else []
         if not segments:
             await self._call("light", "turn_on", data, context)
             return
@@ -1107,7 +1112,7 @@ class Studio:
                     context,
                 )
                 for state, color in zip(
-                    segments, spread(light["seg"], len(segments)), strict=True
+                    segments, spread(colors, len(segments)), strict=True
                 )
             )
         )
