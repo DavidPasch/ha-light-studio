@@ -29,7 +29,7 @@ export const PENCIL = "M4 20h4L19 9l-4-4L4 16ZM13 7l4 4";
 const STAR = "m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8Z";
 const TRASH = "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13";
 
-export class LichtstudioBase extends LitElement {
+export class LightStudioBase extends LitElement {
   static styles = styles;
   static properties = {
     hass: { attribute: false },
@@ -238,7 +238,7 @@ export class LichtstudioBase extends LitElement {
 
   async send(type, data = {}) {
     try {
-      return await this.hass.connection.sendMessagePromise({ type: `lichtstudio/${type}`, ...data });
+      return await this.hass.connection.sendMessagePromise({ type: `light_studio/${type}`, ...data });
     } catch (err) {
       this.say(err.message || this.T("Das hat nicht geklappt.", "That did not work."));
       return undefined;
@@ -546,7 +546,7 @@ export class LichtstudioBase extends LitElement {
   // For the small card: the scenes of the room to choose from and nothing else.
   favoritesOnly() {
     const rooms = this.sceneRooms().filter((id) => this.scenesOf(id).length);
-    if (!rooms.length) return html`<div class="muted" style="margin-top: 10px">${this.T("Noch keine Favoriten. Lege sie auf der Seite Lichtstudio an.", "No favorites yet. Add them on the Lichtstudio page.")}</div>`;
+    if (!rooms.length) return html`<div class="muted" style="margin-top: 10px">${this.T("Noch keine Favoriten. Lege sie auf der Seite Light Studio an.", "No favorites yet. Add them on the Light Studio page.")}</div>`;
     return html`<div style="margin-top: 12px">${rooms.map((id) => html`${this.room === HOME ? html`<h3>${this.roomName(id)}</h3>` : nothing}${this.sceneGroup(id, true)}`)}</div>`;
   }
 
@@ -641,7 +641,7 @@ export class LichtstudioBase extends LitElement {
     const active = this.active;
     const p = this.gallery.byId[this.presetOn()];
     if (!p || active.dirty) return nothing;
-    const from = p.source === "hue" ? `Hue: ${p.en}` : this.T("Eigene Kreation", "Made for Lichtstudio");
+    const from = p.source === "hue" ? `Hue: ${p.en}` : this.T("Eigene Kreation", "Made for Light Studio");
     return html`<div class="now"><span class="grow" style="flex-basis: 130px"><span class="strong" style="display: block">${this.presetName(p)}</span>
       <span class="small">${from}${p.day ? this.T(", Verlauf nachempfunden", ", course recreated") : ""}</span></span>
       <span class="dots" aria-hidden="true">${colorsOf(p).map((q) => html`<span style=${styleMap({ background: rgb(...q) })}></span>`)}</span>
@@ -659,7 +659,7 @@ export class LichtstudioBase extends LitElement {
       const groups = this.galleryGroups();
       if (!groups.length) return html`<div class="muted">${this.T("Keine Szene mit diesem Namen gefunden.", "No scene with this name found.")}</div>`;
       return groups.map((g) => html`<div role="group" aria-label=${this.de ? g.de : g.en}>
-        <h3>${this.de ? g.de : g.en}<span>${g.id === "24_hours" ? this.T(" (Verlauf nachempfunden)", " (course recreated)") : g.id === "lichtstudio" ? this.T(" (eigene Szenen)", " (scenes of its own)") : ""}</span></h3>
+        <h3>${this.de ? g.de : g.en}<span>${g.id === "24_hours" ? this.T(" (Verlauf nachempfunden)", " (course recreated)") : g.id === "light_studio" ? this.T(" (eigene Szenen)", " (scenes of its own)") : ""}</span></h3>
         <div class="tiles">${g.items.map((p) => this.tile(p, on === p.id))}</div></div>`);
     });
   }
@@ -693,7 +693,7 @@ export class LichtstudioBase extends LitElement {
 
   // --- dialogs ---
 
-  // Lights and, after typing, switches that are not in Lichtstudio yet.
+  // Lights and, after typing, switches that are not in Light Studio yet.
   others(domain) {
     const taken = new Set(this.view.lamps.map((l) => l.id));
     return Object.keys(this.hass.states)
@@ -758,10 +758,10 @@ export class LichtstudioBase extends LitElement {
     return {
       title: old ? this.T(`${old.name} ersetzen`, `Replace ${old.name}`) : this.T("Lampe hinzufügen", "Add lamp"),
       text: old ? this.T("Die neue Lampe bekommt Name, Raum und alle Szenenfarben der alten.", "The new lamp gets name, room and all scene colors of the old one.")
-        : this.T("Diese Lampen kennt Home Assistant schon, sie sind aber noch nicht im Lichtstudio.", "Home Assistant knows these lamps, but they are not in Lichtstudio yet."),
+        : this.T("Diese Lampen kennt Home Assistant schon, sie sind aber noch nicht im Light Studio.", "Home Assistant knows these lamps, but they are not in Light Studio yet."),
       body: html`<input class="field" type="search" style="flex: none" aria-label=${this.T("Lampe oder Schalter suchen", "Search lamp or switch")} placeholder=${this.T("Lampe oder Schalter suchen", "Search lamp or switch")} .value=${live(d.q ?? "")} @input=${(e) => this.set({ q: e.target.value })}>
         ${list(lights)}${switches.length ? html`<div class="strong">${this.T("Schalter", "Switches")}</div>${list(switches)}` : nothing}
-        ${lights.length || switches.length ? nothing : html`<div class="muted">${q ? this.T("Nichts gefunden.", "Nothing found.") : this.T("Alle Lampen sind schon im Lichtstudio. Für einen Schalter tippe seinen Namen ein.", "All lamps are in Lichtstudio already. For a switch type its name.")}</div>`}`,
+        ${lights.length || switches.length ? nothing : html`<div class="muted">${q ? this.T("Nichts gefunden.", "Nothing found.") : this.T("Alle Lampen sind schon im Light Studio. Für einen Schalter tippe seinen Namen ein.", "All lamps are in Light Studio already. For a switch type its name.")}</div>`}`,
     };
   }
 
@@ -837,7 +837,7 @@ export class LichtstudioBase extends LitElement {
       text: used.length ? this.T(`Kommt vor in: ${used.map((s) => s.name).join(", ")}.`, `Part of: ${used.map((s) => s.name).join(", ")}.`) : this.T("Die Lampe kommt in keiner eigenen Szene vor.", "The lamp is not part of an own scene."),
       body: html`${this.nameField("Name")}${this.roomChips()}
         ${l.color ? html`<label class="line" style="min-height: 50px; cursor: ${l.fades ? "pointer" : "default"}"><input type="checkbox" .checked=${live(!l.fades || !!d.soft)} ?disabled=${!l.fades} @change=${(e) => this.set({ soft: e.target.checked })}>
-          <span><span class="strong" style="display: block">${this.T("In kleinen Schritten überblenden", "Fade in small steps")}</span><span class="small">${l.fades ? this.T("Einschalten, wenn die Lampe beim Wandern springt, statt weich überzublenden", "Turn on if this lamp jumps instead of fading while colors wander") : this.T("Diese Lampe kann nicht selbst überblenden, das übernimmt Lichtstudio", "This lamp cannot fade on its own, Lichtstudio does it")}</span></span></label>` : nothing}
+          <span><span class="strong" style="display: block">${this.T("In kleinen Schritten überblenden", "Fade in small steps")}</span><span class="small">${l.fades ? this.T("Einschalten, wenn die Lampe beim Wandern springt, statt weich überzublenden", "Turn on if this lamp jumps instead of fading while colors wander") : this.T("Diese Lampe kann nicht selbst überblenden, das übernimmt Light Studio", "This lamp cannot fade on its own, Light Studio does it")}</span></span></label>` : nothing}
         ${row(this.T("Durch andere Lampe ersetzen", "Replace with another lamp"), this.T("Die neue übernimmt Name, Raum und alle Szenenfarben", "The new one takes over name, room and all scene colors"), () => { this.dlg = { kind: "pick", replace: d.id }; })}
         ${row(this.T("Entfernen, Szenenfarben merken", "Remove, keep scene colors"), this.T("Kommt sie zurück, leuchtet sie wieder wie vorher", "If it comes back, it lights up as before"), () => remove(false))}
         ${row(this.T("Entfernen und aus allen Szenen löschen", "Remove and delete from all scenes"), this.T("Bei einer Rückkehr werden die Farben neu abgefragt", "If it comes back, its colors are asked for again"), () => remove(true))}`,
@@ -880,6 +880,6 @@ export class LichtstudioBase extends LitElement {
 
   waiting() {
     return html`<div class="muted" style="padding: 24px">${this.problem
-      ? this.T("Lichtstudio antwortet nicht. Ich versuche es weiter.", "Lichtstudio does not respond. Trying again.") : this.T("Lädt …", "Loading …")}</div>`;
+      ? this.T("Light Studio antwortet nicht. Ich versuche es weiter.", "Light Studio does not respond. Trying again.") : this.T("Lädt …", "Loading …")}</div>`;
   }
 }

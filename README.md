@@ -1,10 +1,10 @@
-# Lichtstudio
+# Light Studio
 
 Light scenes for every color lamp in Home Assistant, whatever its brand.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/desktop-dark.png">
-  <img alt="Lichtstudio on the desktop: color wheel with the segments of a light strip, favorites and scene gallery" src="docs/desktop-light.png">
+  <img alt="Light Studio on the desktop: color wheel with the segments of a light strip, favorites and scene gallery" src="docs/desktop-light.png">
 </picture>
 
 - **Gallery** with 146 scenes known from Hue in 24 groups, plus 20 of its own
@@ -13,17 +13,17 @@ Light scenes for every color lamp in Home Assistant, whatever its brand.
 - **Wandering colors:** you set how often they change (2 seconds to 10 minutes) and how long they fade into each other. This runs in Home Assistant and goes on when the app is closed
 - **Add, replace and remove lamps:** new lamps are offered a fitting color for each existing scene
 - A page in the sidebar and a **dashboard card**, both in your active theme, on phones too
-- Favorites are regular scene entities, grouped by room ("Lichtstudio – Living room"), for automations and voice
+- Favorites are regular scene entities, grouped by room ("Light Studio – Living room"), for automations and voice
 
-![Lichtstudio on a phone: light, scenes and lamps](docs/phone.png)
+![Light Studio on a phone: light, scenes and lamps](docs/phone.png)
 
 The pictures show example lamps. The interface is available in English and German and follows the language of Home Assistant. Changes in each version are listed in the [changelog](CHANGELOG.md).
 
 ## Installation
 
-1. In the Marketplace of Home Assistant, choose "Add from link", enter the address of this repository and install Lichtstudio. Without the Marketplace, copy the folder `custom_components/lichtstudio` to `config/custom_components/`.
+1. In the Marketplace of Home Assistant, choose "Add from link", enter the address of this repository and install Light Studio. Without the Marketplace, copy the folder `custom_components/light_studio` to `config/custom_components/`.
 2. Restart Home Assistant.
-3. Under Settings > Devices & services, add the integration **Lichtstudio** and choose your lamps.
+3. Under Settings > Devices & services, add the integration **Light Studio** and choose your lamps.
 
 ## Card
 
@@ -32,7 +32,7 @@ The pictures show example lamps. The interface is available in English and Germa
 "Favorites only" gives you this small card. It shows the brightness and the favorites of the room, with nothing else to choose. "Show brightness" shows or hides the slider:
 
 ```yaml
-type: custom:lichtstudio-card
+type: custom:ha-light-studio-card
 area: living_room
 favorites_only: true
 brightness: false # without the brightness slider
@@ -41,7 +41,7 @@ brightness: false # without the brightness slider
 With everything:
 
 ```yaml
-type: custom:lichtstudio-card
+type: custom:ha-light-studio-card
 area: living_room # leave out for the whole home
 brightness: true  # brightness slider
 own: true         # favorites
@@ -54,13 +54,13 @@ group: cozy       # group the gallery opens with
 
 | Action | Purpose |
 | --- | --- |
-| `lichtstudio.activate` | turn on a scene, your own or one from the gallery |
-| `lichtstudio.save_scene` | save the current light as a scene |
-| `lichtstudio.wander` | start wandering colors or change their pace |
-| `lichtstudio.stop` | stop wandering colors |
+| `light_studio.activate` | turn on a scene, your own or one from the gallery |
+| `light_studio.save_scene` | save the current light as a scene |
+| `light_studio.wander` | start wandering colors or change their pace |
+| `light_studio.stop` | stop wandering colors |
 
 ```yaml
-action: lichtstudio.activate
+action: light_studio.activate
 data:
   scene: Savanna sunset
   area_id: living_room
@@ -74,7 +74,7 @@ data:
 - A fade lasts at most as long as the time to the next change. If both are equal, colors flow without a pause.
 - Lamps that cannot fade by themselves are led there in small steps. If a lamp still jumps, turn on "Fade in small steps" in its settings.
 - With many lamps, colors change less often than set, at about eight commands per second at most, so that Zigbee and the Hue Bridge can keep up.
-- A lamp that is off stays off. If you change a color by hand, that lamp stops wandering. Lichtstudio does not notice changes made in the Hue app.
+- A lamp that is off stays off. If you change a color by hand, that lamp stops wandering. Light Studio does not notice changes made in the Hue app.
 - The segments of a light strip need the hidden entities that the Hue integration creates in recent versions of Home Assistant. Without them the strip shows one color. Brightness and on/off always apply to the whole strip.
 - A favorite from the gallery spreads to new lamps by itself. Once you keep a change in it, it becomes a fixed scene of your own.
 - The course of the day in the three 24-hour scenes is an approximation, as Hue does not publish values for them.

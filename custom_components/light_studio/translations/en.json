@@ -3,19 +3,19 @@
     "step": {
       "user": {
         "title": "Choose lamps",
-        "description": "Lichtstudio starts with these lamps. You can add, replace or remove lamps at any time.",
+        "description": "Light Studio starts with these lamps. You can add, replace or remove lamps at any time.",
         "data": {
           "lamps": "Lamps"
         }
       }
     },
     "abort": {
-      "single_instance_allowed": "Lichtstudio is already set up."
+      "single_instance_allowed": "Light Studio is already set up."
     }
   },
   "exceptions": {
     "no_lamps": {
-      "message": "There are no Lichtstudio lamps in \"{room}\"."
+      "message": "There are no Light Studio lamps in \"{room}\"."
     },
     "nothing_to_save": {
       "message": "No lamp can be reached whose light could be saved."
@@ -30,7 +30,7 @@
       "message": "Give a room or the whole home."
     },
     "not_loaded": {
-      "message": "Lichtstudio is not loaded."
+      "message": "Light Studio is not loaded."
     }
   },
   "services": {
@@ -48,7 +48,7 @@
         },
         "whole_home": {
           "name": "Whole home",
-          "description": "All lamps in Lichtstudio, instead of a room."
+          "description": "All lamps in Light Studio, instead of a room."
         },
         "dynamic": {
           "name": "Let colors wander",
@@ -86,7 +86,7 @@
         },
         "whole_home": {
           "name": "Whole home",
-          "description": "All lamps in Lichtstudio, instead of a room."
+          "description": "All lamps in Light Studio, instead of a room."
         }
       }
     },
@@ -100,7 +100,7 @@
         },
         "whole_home": {
           "name": "Whole home",
-          "description": "All lamps in Lichtstudio, instead of a room."
+          "description": "All lamps in Light Studio, instead of a room."
         },
         "dynamic": {
           "name": "Let colors wander",
@@ -126,7 +126,7 @@
         },
         "whole_home": {
           "name": "Whole home",
-          "description": "All lamps in Lichtstudio, instead of a room."
+          "description": "All lamps in Light Studio, instead of a room."
         }
       }
     }

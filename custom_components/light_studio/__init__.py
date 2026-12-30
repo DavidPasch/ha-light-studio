@@ -1,4 +1,4 @@
-"""Lichtstudio: light scenes for all color lamps in Home Assistant."""
+"""Light Studio: light scenes for all color lamps in Home Assistant."""
 
 from __future__ import annotations
 
@@ -20,11 +20,12 @@ from .websocket_api import async_setup_websocket
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-type LichtstudioConfigEntry = ConfigEntry[Studio]
+type LightStudioConfigEntry = ConfigEntry[Studio]
 
 PLATFORMS = [Platform.SCENE]
 STATIC_URL = f"/{DOMAIN}_static"
-SCRIPT_URL = f"{STATIC_URL}/lichtstudio.js?v={VERSION}"
+SCRIPT_URL = f"{STATIC_URL}/light-studio.js?v={VERSION}"
+PANEL_URL = "light-studio"
 PRESETS_URL = f"{STATIC_URL}/presets.json"
 
 
@@ -33,8 +34,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(
-                f"{STATIC_URL}/lichtstudio.js",
-                str(Path(__file__).parent / "frontend" / "lichtstudio.js"),
+                f"{STATIC_URL}/light-studio.js",
+                str(Path(__file__).parent / "frontend" / "light-studio.js"),
                 True,
             ),
             StaticPathConfig(PRESETS_URL, str(PRESETS_FILE), True),
@@ -45,8 +46,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: LichtstudioConfigEntry) -> bool:
-    """Set up Lichtstudio."""
+async def async_setup_entry(hass: HomeAssistant, entry: LightStudioConfigEntry) -> bool:
+    """Set up Light Studio."""
     gallery = await hass.async_add_executor_job(load_gallery)
     studio = Studio(hass, gallery)
     await studio.async_load(entry.data.get(CONF_LAMPS, []))
@@ -56,9 +57,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: LichtstudioConfigEntry) 
 
     await panel_custom.async_register_panel(
         hass,
-        frontend_url_path=DOMAIN,
-        webcomponent_name="lichtstudio-panel",
-        sidebar_title="Lichtstudio",
+        frontend_url_path=PANEL_URL,
+        webcomponent_name="ha-light-studio-panel",
+        sidebar_title="Light Studio",
         sidebar_icon="mdi:palette",
         module_url=SCRIPT_URL,
         require_admin=False,
@@ -69,19 +70,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: LichtstudioConfigEntry) 
 
 
 async def async_unload_entry(
-    hass: HomeAssistant, entry: LichtstudioConfigEntry
+    hass: HomeAssistant, entry: LightStudioConfigEntry
 ) -> bool:
-    """Unload Lichtstudio."""
+    """Unload Light Studio."""
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
-    frontend.async_remove_panel(hass, DOMAIN)
+    frontend.async_remove_panel(hass, PANEL_URL)
     frontend.remove_extra_js_url(hass, SCRIPT_URL)
     await entry.runtime_data.async_unload()
     return True
 
 
 async def async_remove_entry(
-    hass: HomeAssistant, entry: LichtstudioConfigEntry
+    hass: HomeAssistant, entry: LightStudioConfigEntry
 ) -> None:
     """Delete the stored scenes together with the integration."""
     gallery = await hass.async_add_executor_job(load_gallery)

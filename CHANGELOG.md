@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 (2026-12-30)
+
+### Changed
+- Lichtstudio is now called **Light Studio**. The integration is `light_studio`, its actions are `light_studio.*`, the page is `/light-studio` and the card is `custom:ha-light-studio-card`
+
+### Upgrading from Lichtstudio
+1. Copy the folder `light_studio` to `custom_components`, keep the old folder `lichtstudio` for now and restart Home Assistant
+2. Add the integration "Light Studio". It takes over lamps, favorites and settings
+3. Change the card type in your dashboards, and the entity IDs of scenes in your automations
+4. Remove the integration "Lichtstudio", then its folder
+
 ## 0.2.1 (2026-12-30)
 
 ### Added

@@ -1,7 +1,7 @@
-Lichtstudio
+Light Studio
 Copyright 2026 DavidPasch
 
-The colors of the Hue scenes in custom_components/lichtstudio/presets.json
+The colors of the Hue scenes in custom_components/light_studio/presets.json
 come from hass-scene_presets, Copyright 2018 Sören Beye, Apache License 2.0,
 https://github.com/Hypfer/hass-scene_presets. They were converted to another
 format, sorted into new groups and given German names. One scene (Malibu pink)

@@ -1,15 +1,17 @@
-"""Constants for Lichtstudio."""
+"""Constants for Light Studio."""
 
 from __future__ import annotations
 
 from typing import Final
 
-DOMAIN: Final = "lichtstudio"
-VERSION: Final = "0.2.1"
+DOMAIN: Final = "light_studio"
+VERSION: Final = "0.3.0"
 
 CONF_LAMPS: Final = "lamps"
 
 STORAGE_KEY: Final = DOMAIN
+# The integration was called Lichtstudio up to version 0.2.
+OLD_STORAGE_KEY: Final = "lichtstudio"
 STORAGE_VERSION: Final = 1
 
 # Pseudo rooms next to the areas of Home Assistant.
@@ -27,9 +29,9 @@ START_TRANSITION: Final = 1.0
 DAY_TRANSITION: Final = 60.0
 
 # A Zigbee network and the Hue bridge take roughly ten light commands per second.
-# Lichtstudio stays below that, for large rooms by changing colors less often.
+# Light Studio stays below that, for large rooms by changing colors less often.
 MAX_COMMANDS_PER_SECOND: Final = 8.0
 
-# Smallest gap between two steps when Lichtstudio does the fade itself.
+# Smallest gap between two steps when Light Studio does the fade itself.
 SOFT_STEP: Final = 0.5
 SOFT_MAX_STEPS: Final = 40

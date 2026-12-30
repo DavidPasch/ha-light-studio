@@ -14,15 +14,16 @@ from homeassistant.helpers import (
 )
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import slugify
 
-from . import LichtstudioConfigEntry
+from . import LightStudioConfigEntry
 from .const import DOMAIN
 from .studio import Studio
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: LichtstudioConfigEntry,
+    entry: LightStudioConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Keep one scene entity for each own scene, grouped by room."""
@@ -82,7 +83,7 @@ async def async_setup_entry(
         if new:
             async_add_entities(new)
 
-    # Entities of scenes that were deleted while Lichtstudio was not loaded.
+    # Entities of scenes that were deleted while Light Studio was not loaded.
     known = {scene["id"] for scene in studio.scenes}
     registry = er.async_get(hass)
     for item in er.async_entries_for_config_entry(registry, entry.entry_id):
@@ -98,11 +99,11 @@ def _identifier(entry_id: str, room: str) -> tuple[str, str]:
 
 
 def _device_name(studio: Studio, room: str) -> str:
-    return f"Lichtstudio – {studio.room_name(room)}"
+    return f"Light Studio – {studio.room_name(room)}"
 
 
 class OwnScene(Scene):
-    """A scene saved in Lichtstudio."""
+    """A scene saved in Light Studio."""
 
     _attr_has_entity_name = True
     _attr_icon = "mdi:palette"
@@ -113,6 +114,9 @@ class OwnScene(Scene):
         self.scene_id: str = scene["id"]
         self._attr_unique_id = scene["id"]
         self._attr_name = scene["name"]
+        # Without it, some scenes get the room twice in their entity id.
+        room = studio.room_name(scene["room"])
+        self.entity_id = f"scene.{slugify(f'{DOMAIN} {room} {scene["name"]}')}"
         self._attr_device_info = DeviceInfo(
             identifiers={_identifier(entry_id, scene["room"])},
             name=_device_name(studio, scene["room"]),

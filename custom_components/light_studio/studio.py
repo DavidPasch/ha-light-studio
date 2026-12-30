@@ -1,4 +1,4 @@
-"""The heart of Lichtstudio: lamps, scenes and wandering colors."""
+"""The heart of Light Studio: lamps, scenes and wandering colors."""
 
 from __future__ import annotations
 
@@ -59,6 +59,7 @@ from .const import (
     MAX_COMMANDS_PER_SECOND,
     MAX_INTERVAL,
     MIN_INTERVAL,
+    OLD_STORAGE_KEY,
     ROOM_HOME,
     ROOM_NONE,
     SOFT_MAX_STEPS,
@@ -165,7 +166,13 @@ class Studio:
     async def async_load(self, initial_lamps: Iterable[str]) -> None:
         """Load the library, a new one starts with the lamps of the config flow."""
         if (data := await self._store.async_load()) is None:
-            data = {"lamps": {lamp: {} for lamp in initial_lamps}}
+            old: Store[dict[str, Any]] = Store(
+                self.hass, STORAGE_VERSION, OLD_STORAGE_KEY
+            )
+            data = await old.async_load() or {
+                "lamps": {lamp: {} for lamp in initial_lamps}
+            }
+            await self._store.async_save(data)
         self.lamps = data["lamps"]
         self.scenes = data.get("scenes", [])
         self.settings = data.get("settings", {})
@@ -1144,7 +1151,7 @@ class Studio:
             domain, service, data, blocking=True, context=context
         )
 
-    # --- what happens outside of Lichtstudio ------------------------------------
+    # --- what happens outside of Light Studio ------------------------------------
 
     @callback
     def _track(self) -> None:

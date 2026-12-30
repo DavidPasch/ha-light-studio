@@ -8,12 +8,12 @@ from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.lichtstudio.const import DOMAIN
-from custom_components.lichtstudio.presets import load_gallery
+from custom_components.light_studio.const import DOMAIN
+from custom_components.light_studio.presets import load_gallery
 
 
 async def call(client, kind: str, **data: Any) -> dict[str, Any]:
-    await client.send_json_auto_id({"type": f"lichtstudio/{kind}", **data})
+    await client.send_json_auto_id({"type": f"light_studio/{kind}", **data})
     while (msg := await client.receive_json())["type"] == "event":
         pass
     return msg
@@ -32,7 +32,7 @@ async def test_config_flow(hass: HomeAssistant, lamps) -> None:
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert "lichtstudio" in hass.data["frontend_panels"]
+    assert "light-studio" in hass.data["frontend_panels"]
 
 
 async def test_lamp_changes(hass: HomeAssistant, entry, lamps, hass_ws_client) -> None:
@@ -83,12 +83,12 @@ async def test_subscribe_and_settings(
     hass: HomeAssistant, entry, hass_ws_client
 ) -> None:
     client = await hass_ws_client(hass)
-    await client.send_json_auto_id({"type": "lichtstudio/subscribe"})
+    await client.send_json_auto_id({"type": "light_studio/subscribe"})
     assert (await client.receive_json())["success"]
     view = (await client.receive_json())["event"]
     assert {lamp["room"] for lamp in view["lamps"]} == {"living", "office"}
     await client.send_json_auto_id(
-        {"type": "lichtstudio/settings", "room": "living", "interval": 30, "fade": 10}
+        {"type": "light_studio/settings", "room": "living", "interval": 30, "fade": 10}
     )
     view = (await client.receive_json())["event"]
     assert view["settings"]["living"] == {"interval": 30, "fade": 10, "dynamic": False}
@@ -111,8 +111,8 @@ async def test_permissions(
 
 async def test_files_are_served(hass: HomeAssistant, entry, hass_client) -> None:
     client = await hass_client()
-    for name in ("lichtstudio.js", "presets.json"):
-        assert (await client.get(f"/lichtstudio_static/{name}")).status == 200
+    for name in ("light-studio.js", "presets.json"):
+        assert (await client.get(f"/light_studio_static/{name}")).status == 200
 
 
 async def test_remove_deletes_the_store(

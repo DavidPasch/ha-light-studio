@@ -1,15 +1,15 @@
 {
-  "domain": "lichtstudio",
-  "name": "Lichtstudio",
+  "domain": "light_studio",
+  "name": "Light Studio",
   "after_dependencies": ["light", "scene", "switch"],
   "codeowners": ["@DavidPasch"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
-  "documentation": "https://github.com/DavidPasch/ha-lichtstudio",
+  "documentation": "https://github.com/DavidPasch/ha-light-studio",
   "integration_type": "service",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/DavidPasch/ha-lichtstudio/issues",
+  "issue_tracker": "https://github.com/DavidPasch/ha-light-studio/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.2.1"
+  "version": "0.3.0"
 }

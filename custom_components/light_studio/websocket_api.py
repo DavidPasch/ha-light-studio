@@ -1,4 +1,4 @@
-"""WebSocket commands of the Lichtstudio panel and card."""
+"""WebSocket commands of the Light Studio panel and card."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ type Handler = Callable[
 
 def _known(studio: Studio, lamp: str) -> None:
     if lamp not in studio.lamps:
-        raise HomeAssistantError(f"{lamp} is not in Lichtstudio")
+        raise HomeAssistantError(f"{lamp} is not in Light Studio")
 
 
 async def _allow(studio: Studio, conn: ActiveConnection, room: str) -> None:
@@ -102,7 +102,7 @@ async def _lamp_add(hass, studio, conn, msg):  # type: ignore[no-untyped-def]
     if hass.states.get(msg["lamp"]) is None:
         raise HomeAssistantError(f"{msg['lamp']} does not exist")
     if msg["lamp"] in studio.lamps:
-        raise HomeAssistantError(f"{msg['lamp']} is already in Lichtstudio")
+        raise HomeAssistantError(f"{msg['lamp']} is already in Light Studio")
     token = studio.add_lamp(
         msg["lamp"], msg.get("name"), msg.get("room"), msg["lights"]
     )

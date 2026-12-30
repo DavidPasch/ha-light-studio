@@ -1,5 +1,5 @@
 // One subscription for all panels and cards of a page.
-const PRESETS = "/lichtstudio_static/presets.json?v=0.2.0";
+const PRESETS = "/light_studio_static/presets.json?v=0.3.0";
 let gallery;
 let current;
 
@@ -31,7 +31,7 @@ export const subscribe = (connection, listener) => {
           store.view = view;
           store.listeners.forEach((f) => f(view));
         },
-        { type: "lichtstudio/subscribe" }
+        { type: "light_studio/subscribe" }
       );
       if (store.listeners.size) store.stop = stop;
       else stop();

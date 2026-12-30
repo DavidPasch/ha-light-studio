@@ -41,7 +41,7 @@ test("durations in words", () => {
 });
 
 test("every scene has a picture", () => {
-  const { presets } = JSON.parse(readFileSync(new URL("../../custom_components/lichtstudio/presets.json", import.meta.url)));
+  const { presets } = JSON.parse(readFileSync(new URL("../../custom_components/light_studio/presets.json", import.meta.url)));
   for (const p of presets) assert.doesNotMatch(JSON.stringify(art(p)), /NaN|undefined/, p.id);
   assert.deepEqual(hexHs("ff0000"), [0, 100]);
 });

@@ -3,19 +3,19 @@
     "step": {
       "user": {
         "title": "Lampen auswählen",
-        "description": "Mit diesen Lampen startet das Lichtstudio. Du kannst später jederzeit Lampen hinzufügen, ersetzen oder entfernen.",
+        "description": "Mit diesen Lampen startet das Light Studio. Du kannst später jederzeit Lampen hinzufügen, ersetzen oder entfernen.",
         "data": {
           "lamps": "Lampen"
         }
       }
     },
     "abort": {
-      "single_instance_allowed": "Lichtstudio ist bereits eingerichtet."
+      "single_instance_allowed": "Light Studio ist bereits eingerichtet."
     }
   },
   "exceptions": {
     "no_lamps": {
-      "message": "In „{room}“ gibt es keine Lampen im Lichtstudio."
+      "message": "In „{room}“ gibt es keine Lampen im Light Studio."
     },
     "nothing_to_save": {
       "message": "Es ist keine Lampe erreichbar, deren Licht gespeichert werden könnte."
@@ -30,7 +30,7 @@
       "message": "Gib einen Raum oder das ganze Haus an."
     },
     "not_loaded": {
-      "message": "Lichtstudio ist nicht geladen."
+      "message": "Light Studio ist nicht geladen."
     }
   },
   "services": {
@@ -48,7 +48,7 @@
         },
         "whole_home": {
           "name": "Ganzes Haus",
-          "description": "Alle Lampen im Lichtstudio, statt eines Raums."
+          "description": "Alle Lampen im Light Studio, statt eines Raums."
         },
         "dynamic": {
           "name": "Farben wandern lassen",
@@ -86,7 +86,7 @@
         },
         "whole_home": {
           "name": "Ganzes Haus",
-          "description": "Alle Lampen im Lichtstudio, statt eines Raums."
+          "description": "Alle Lampen im Light Studio, statt eines Raums."
         }
       }
     },
@@ -100,7 +100,7 @@
         },
         "whole_home": {
           "name": "Ganzes Haus",
-          "description": "Alle Lampen im Lichtstudio, statt eines Raums."
+          "description": "Alle Lampen im Light Studio, statt eines Raums."
         },
         "dynamic": {
           "name": "Farben wandern lassen",
@@ -126,7 +126,7 @@
         },
         "whole_home": {
           "name": "Ganzes Haus",
-          "description": "Alle Lampen im Lichtstudio, statt eines Raums."
+          "description": "Alle Lampen im Light Studio, statt eines Raums."
         }
       }
     }

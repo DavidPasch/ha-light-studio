@@ -1,4 +1,4 @@
-"""Actions of Lichtstudio for automations and scripts."""
+"""Actions of Light Studio for automations and scripts."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ ROOM = {
 
 @callback
 def get_studio(hass: HomeAssistant) -> Studio:
-    """Return the running Lichtstudio."""
+    """Return the running Light Studio."""
     for entry in hass.config_entries.async_entries(DOMAIN):
         if entry.state is ConfigEntryState.LOADED:
             studio: Studio = entry.runtime_data

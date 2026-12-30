@@ -15,10 +15,13 @@ from homeassistant.helpers import (
 )
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
-from custom_components.lichtstudio.const import DOMAIN
-from custom_components.lichtstudio.lamp import mix
+from custom_components.light_studio.const import DOMAIN
+from custom_components.light_studio.lamp import mix
 
 LIVING = ["light.hue_1", "light.hue_2", "light.wled", "light.white"]
 
@@ -64,7 +67,7 @@ async def test_save_and_recall(hass: HomeAssistant, entry, lamps) -> None:
     await light(hass, "turn_on", "light.hue_2", color_temp_kelvin=3000)
     await light(hass, "turn_on", "light.wled", effect="Rainbow")
     await act(hass, "save_scene", name="Movie", area_id="living")
-    assert hass.states.get("scene.lichtstudio_living_movie")
+    assert hass.states.get("scene.light_studio_living_movie")
 
     await light(hass, "turn_on", "light.wled", effect="Solid")
     await light(hass, "turn_on", "light.white")
@@ -72,7 +75,7 @@ async def test_save_and_recall(hass: HomeAssistant, entry, lamps) -> None:
     await hass.services.async_call(
         "scene",
         "turn_on",
-        {"entity_id": "scene.lichtstudio_living_movie"},
+        {"entity_id": "scene.light_studio_living_movie"},
         blocking=True,
     )
     assert lamps["light.hue_1"].calls[-1]["brightness"] in (199, 200, 201)
@@ -314,7 +317,7 @@ async def test_favorite(hass: HomeAssistant, entry, lamps) -> None:
     assert studio.add_favorite("living", "tokyo") is favorite
     await hass.async_block_till_done()
     await hass.services.async_call(
-        "scene", "turn_on", {"entity_id": "scene.lichtstudio_living_tokyo"}
+        "scene", "turn_on", {"entity_id": "scene.light_studio_living_tokyo"}
     )
     await hass.async_block_till_done()
     assert "xy_color" in lamps["light.hue_1"].calls[-1]
@@ -351,31 +354,31 @@ async def test_scenes_are_grouped_by_room(hass: HomeAssistant, entry) -> None:
         return {device.name for device in found}
 
     assert names() == {
-        "Lichtstudio – Living",
-        "Lichtstudio – Office",
-        "Lichtstudio – Whole home",
+        "Light Studio – Living",
+        "Light Studio – Office",
+        "Light Studio – Whole home",
     }
     device = devices.async_get(
-        registry.async_get("scene.lichtstudio_living_one").device_id
+        registry.async_get("scene.light_studio_living_one").device_id
     )
     assert device.area_id == "living"
 
     ar.async_get(hass).async_update("living", name="Lounge")
     await hass.async_block_till_done()
-    assert "Lichtstudio – Lounge" in names()
+    assert "Light Studio – Lounge" in names()
     entry.runtime_data.delete_scene(entry.runtime_data.find_scene("Two")["id"])
     await hass.async_block_till_done()
-    assert "Lichtstudio – Office" not in names()
+    assert "Light Studio – Office" not in names()
 
     # An entity of version 0.1 moves to the new device and keeps its id.
     assert await hass.config_entries.async_unload(entry.entry_id)
     old = devices.async_get_or_create(
         config_entry_id=entry.entry_id, identifiers={(DOMAIN, entry.entry_id)}
     )
-    registry.async_update_entity("scene.lichtstudio_living_one", device_id=old.id)
+    registry.async_update_entity("scene.light_studio_living_one", device_id=old.id)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    moved = registry.async_get("scene.lichtstudio_living_one")
+    moved = registry.async_get("scene.light_studio_living_one")
     assert moved.device_id == device.id
     assert devices.async_get(old.id) is None
 
@@ -391,3 +394,28 @@ def test_mix_of_a_strip() -> None:
     end = {**red, "seg": [{"h": 0, "s": 100}, {"h": 60, "s": 100}]}
     half = mix(red, end, 0.5)["seg"]
     assert [part["h"] for part in half] == pytest.approx([0, 30])
+
+
+async def test_library_of_the_old_name_moves_along(
+    hass: HomeAssistant, lamps, hass_storage
+) -> None:
+    """Lamps and scenes saved as Lichtstudio are still there as Light Studio."""
+    scene = {
+        "id": "abc",
+        "name": "Film",
+        "room": "living",
+        "lamps": {},
+        "preset": "tokyo",
+    }
+    hass_storage["lichtstudio"] = {
+        "version": 1,
+        "key": "lichtstudio",
+        "data": {"lamps": {"light.hue_1": {}}, "scenes": [scene]},
+    }
+    entry = MockConfigEntry(domain=DOMAIN, data={"lamps": ["light.hue_2"]})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert list(entry.runtime_data.lamps) == ["light.hue_1"]
+    assert hass.states.get("scene.light_studio_living_film")
+    assert hass_storage[DOMAIN]["data"]["scenes"] == [scene]

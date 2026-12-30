@@ -1,4 +1,4 @@
-"""The scene gallery that comes with Lichtstudio."""
+"""The scene gallery that comes with Light Studio."""
 
 from __future__ import annotations
 

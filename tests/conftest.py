@@ -20,7 +20,7 @@ from pytest_homeassistant_custom_component.common import (
     MockEntityPlatform,
 )
 
-from custom_components.lichtstudio.const import DOMAIN
+from custom_components.light_studio.const import DOMAIN
 
 
 class FakeLight(LightEntity):
@@ -175,7 +175,7 @@ async def strip(hass: HomeAssistant, entry: MockConfigEntry) -> FakeStrip:
 
 @pytest.fixture
 async def entry(hass: HomeAssistant, lamps: dict[str, FakeLight]) -> MockConfigEntry:
-    """A running Lichtstudio with all lamps."""
+    """A running Light Studio with all lamps."""
     assert await async_setup_component(hass, "homeassistant", {})
     config = MockConfigEntry(domain=DOMAIN, data={"lamps": list(lamps)})
     config.add_to_hass(hass)

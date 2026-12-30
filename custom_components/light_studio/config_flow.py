@@ -1,4 +1,4 @@
-"""Set up Lichtstudio in the user interface."""
+"""Set up Light Studio in the user interface."""
 
 from __future__ import annotations
 
@@ -29,8 +29,8 @@ def find_lamps(hass: HomeAssistant) -> list[str]:
     return sorted(lamps)
 
 
-class LichtstudioConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Ask which lamps Lichtstudio starts with."""
+class LightStudioConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Ask which lamps Light Studio starts with."""
 
     VERSION = 1
 
@@ -39,7 +39,7 @@ class LichtstudioConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Choose the lamps."""
         if user_input is not None:
-            return self.async_create_entry(title="Lichtstudio", data=user_input)
+            return self.async_create_entry(title="Light Studio", data=user_input)
         schema = vol.Schema(
             {
                 vol.Required(CONF_LAMPS, default=find_lamps(self.hass)): EntitySelector(
