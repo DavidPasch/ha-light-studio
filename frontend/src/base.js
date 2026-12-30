@@ -641,7 +641,8 @@ export class LightStudioBase extends LitElement {
     const active = this.active;
     const p = this.gallery.byId[this.presetOn()];
     if (!p || active.dirty) return nothing;
-    const from = p.source === "hue" ? `Hue: ${p.en}` : this.T("Eigene Kreation", "Made for Light Studio");
+    const group = this.gallery.groups.find((g) => g.presets.includes(p.id));
+    const from = group.id === "light_studio" ? this.T("Eigene Kreation", "Made for Light Studio") : this.de ? group.de : group.en;
     return html`<div class="now"><span class="grow" style="flex-basis: 130px"><span class="strong" style="display: block">${this.presetName(p)}</span>
       <span class="small">${from}${p.day ? this.T(", Verlauf nachempfunden", ", course recreated") : ""}</span></span>
       <span class="dots" aria-hidden="true">${colorsOf(p).map((q) => html`<span style=${styleMap({ background: rgb(...q) })}></span>`)}</span>

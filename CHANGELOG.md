@@ -5,8 +5,8 @@
 ### Changed
 - Pictures of the description also show in the Marketplace, with a link that opens Light Studio there
 - NOTICE contains the full license text of Lit, which the interface is built with
-
-Nothing changes in how Light Studio works.
+- The active gallery scene shows its group below the name
+- New pictures with lamps of different brands
 
 ## 0.3.0 (2026-12-30)
 
@@ -14,7 +14,7 @@ Nothing changes in how Light Studio works.
 - Lichtstudio is now called **Light Studio**. The integration is `light_studio`, its actions are `light_studio.*`, the page is `/light-studio` and the card is `custom:ha-light-studio-card`
 
 ### Fixed
-- Hue gradient strips flashed when a scene with one color for the strip was followed by a scene with a color for each segment
+- Gradient light strips flashed when a scene with one color for the strip was followed by a scene with a color for each segment
 
 ### Upgrading from Lichtstudio
 1. Copy the folder `light_studio` to `custom_components`, keep the old folder `lichtstudio` for now and restart Home Assistant
@@ -35,7 +35,7 @@ Nothing changes in how Light Studio works.
 ## 0.2.0 (2026-12-30)
 
 ### Added
-- Gradient light strips: each segment of a Hue strip has its own color, in scenes, while colors wander and on the color wheel
+- Gradient light strips: each segment has its own color, in scenes, while colors wander and on the color wheel
 - Star a gallery scene to make it a favorite of the room. It spreads to new lamps by itself
 - Card option "Favorites only" (`favorites_only`) for a small card with nothing else to choose
 
@@ -47,7 +47,7 @@ Nothing changes in how Light Studio works.
 
 First version.
 
-- Gallery with 146 scenes known from Hue in 24 groups, plus 20 more
+- Gallery with 166 scenes in 25 groups
 - Save the current light as a scene, with scene entities for automations and voice
 - Wandering colors with adjustable interval and fade
 - Add, replace and remove lamps. New lamps are offered a fitting color for each existing scene

@@ -1,8 +1,8 @@
 Light Studio
 Copyright 2026 DavidPasch
 
-The colors of the Hue scenes in custom_components/light_studio/presets.json
-come from hass-scene_presets, Copyright 2018 Sören Beye, Apache License 2.0,
+Most scene colors in custom_components/light_studio/presets.json come from
+hass-scene_presets, Copyright 2018 Sören Beye, Apache License 2.0,
 https://github.com/Hypfer/hass-scene_presets. They were converted to another
 format, sorted into new groups and given German names. One scene (Malibu pink)
 and the scenes for a whole day were added.
@@ -12,8 +12,7 @@ contains Lit, https://github.com/lit/lit, under the BSD 3-Clause License. Its
 text is at the end of this file.
 
 Philips Hue is a trademark of Koninklijke Philips N.V. This project is not made,
-endorsed or supported by Philips or Signify. The names of scenes from Hue only
-say which look is meant.
+endorsed or supported by Philips or Signify.
 
 ---
 

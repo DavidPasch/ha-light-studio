@@ -4,9 +4,9 @@ Light scenes for every color lamp in Home Assistant, whatever its brand.
 
 ![Light Studio on the desktop: color wheel with the segments of a light strip, favorites and scene gallery](docs/desktop-dark.png)
 
-- **Gallery** with 146 scenes known from Hue in 24 groups, plus 20 of its own
+- **Gallery** with 166 scenes in 25 groups, 20 of them made for Light Studio
 - **Favorites for each room:** save what the lamps are showing, or give a gallery scene a star
-- **Gradient light strips:** each segment of a Hue strip has its own color, in scenes, while colors wander and on the color wheel
+- **Gradient light strips:** each segment has its own color, in scenes, while colors wander and on the color wheel
 - **Wandering colors:** you set how often they change (2 seconds to 10 minutes) and how long they fade into each other. This runs in Home Assistant and goes on when the app is closed
 - **Add, replace and remove lamps:** new lamps are offered a fitting color for each existing scene
 - A page in the sidebar and a **dashboard card**, both in your active theme, on phones too
@@ -71,10 +71,10 @@ data:
 - A fade lasts at most as long as the time to the next change. If both are equal, colors flow without a pause.
 - Lamps that cannot fade by themselves are led there in small steps. If a lamp still jumps, turn on "Fade in small steps" in its settings.
 - With many lamps, colors change less often than set, at about eight commands per second at most, so that Zigbee and the Hue Bridge can keep up.
-- A lamp that is off stays off. If you change a color by hand, that lamp stops wandering. Light Studio does not notice changes made in the Hue app.
+- A lamp that is off stays off. If you change a color by hand, that lamp stops wandering. Light Studio does not notice scenes and changes made in the app of the lamp maker.
 - The segments of a light strip need the hidden entities that the Hue integration creates in recent versions of Home Assistant. Without them the strip shows one color. Brightness and on/off always apply to the whole strip.
 - A favorite from the gallery spreads to new lamps by itself. Once you keep a change in it, it becomes a fixed scene of your own.
-- The course of the day in the three 24-hour scenes is an approximation, as Hue does not publish values for them.
+- The course of the day in the three 24-hour scenes is an approximation.
 
 ## Development
 
