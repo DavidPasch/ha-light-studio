@@ -51,7 +51,7 @@ data:
 - Lampen, die nicht selbst überblenden können, führt Lichtstudio in kleinen Schritten. Springt eine Lampe trotzdem, hilft in ihren Einstellungen „In kleinen Schritten überblenden“.
 - Bei vielen Lampen wechseln die Farben seltener als eingestellt, höchstens etwa acht Befehle pro Sekunde, damit Zigbee und Hue Bridge mitkommen.
 - Eine ausgeschaltete Lampe bleibt aus. Wer eine Farbe von Hand ändert, nimmt diese Lampe aus dem Wandern heraus. Änderungen in der Hue-App erkennt Lichtstudio nicht.
-- Lichtbänder mit Farbverlauf leuchten in einer Farbe, weil Home Assistant ihre Abschnitte nicht einzeln steuert.
+- Lichtbänder mit Farbverlauf leuchten in einer Farbe. Ihre Abschnitte, die Home Assistant als ausgeblendete Entitäten anlegt, nutzt Lichtstudio noch nicht.
 - Der Tagesverlauf der drei 24-Stunden-Szenen ist nachempfunden, Hue veröffentlicht dafür keine Werte.
 
 ## English
