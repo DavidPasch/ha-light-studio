@@ -8,6 +8,7 @@ Light scenes for every color lamp in Home Assistant, whatever its brand. Lamps w
 - **Favorites for each room:** save what the lamps are showing, or give a gallery scene a star
 - **Gradient light strips:** each segment has its own color, in scenes, while colors wander and on the color wheel
 - **Colors and whites:** the color wheel for color lamps, a circle from warm to cold for lamps with adjustable white. Lamps with both have two small symbols to change between them
+- **Undo and random:** take back the last changes in a room, or let chance pick colors that go together
 - **Wandering colors:** you set how often they change (2 seconds to 10 minutes) and how long they fade into each other. This runs in Home Assistant and goes on when the app is closed
 - **Add, replace and remove lamps:** new lamps are offered a fitting color for each existing scene
 - A page in the sidebar and a **dashboard card**, both in your active theme, on phones too

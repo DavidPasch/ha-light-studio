@@ -5,7 +5,7 @@ import { live } from "lit/directives/live.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { art, colorsOf } from "./art.js";
 import {
-  INTERVALS, answer, closest, duration, fadeStops, gradient, kelvinHs, mixed, near, nearestWhite, place, rgb, suggest, whiteAt, whitePlace, whites, words,
+  INTERVALS, answer, closest, duration, fadeStops, gradient, kelvinHs, mixed, near, nearestWhite, place, randomColors, rgb, suggest, whiteAt, whitePlace, whites, words,
 } from "./color.js";
 import { loadGallery, subscribe } from "./store.js";
 import { styles } from "./styles.js";
@@ -15,7 +15,7 @@ const NONE = "none";
 const COLOR = ["hs", "xy", "rgb", "rgbw", "rgbww"];
 const PLAIN = ["off", "none", "solid", "no effect"];
 const BRANDS = { hue: "Hue", wled: "WLED", mqtt: "MQTT", zha: "Zigbee", matter: "Matter", tuya: "Tuya", deconz: "deCONZ", esphome: "ESPHome", tradfri: "IKEA", dirigera_platform: "IKEA" };
-const WHITES = "linear-gradient(0deg,#ffb56b,#fff,#d5e2ff)";
+const WHITES = "linear-gradient(#f3b45d,#fceec1 50%,#fff 88%,#ccf0fc)";
 const RAINBOW = "conic-gradient(#ff5f5f,#ffd35a,#5fe08c,#5f9bff,#d05fff,#ff5f5f)";
 
 // Break long German names where a syllable ends.
@@ -28,6 +28,8 @@ const icon = (d, size = 24) =>
 export { icon };
 export const PENCIL = "M4 20h4L19 9l-4-4L4 16ZM13 7l4 4";
 const STAR = "m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8Z";
+const BACK = "M4.6 8.2A8.2 8.2 0 1 1 3.8 12M4 3.8v4.6h4.6M12 7.6v4.7l3 1.7";
+const DICE = "M6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11A2.5 2.5 0 0 1 6.5 4ZM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01";
 const TRASH = "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13";
 
 export class LightStudioBase extends LitElement {
@@ -47,6 +49,7 @@ export class LightStudioBase extends LitElement {
     editing: { state: true },
     toast: { state: true },
     tick: { state: true },
+    past: { state: true }, // lights before each change, for undo
   };
 
   constructor() {
@@ -58,6 +61,7 @@ export class LightStudioBase extends LitElement {
     this.held = new Map(); // what was just set and is not yet reported back
     this.sending = new Map();
     this.pace = {};
+    this.past = [];
   }
 
   // --- life cycle ---
@@ -267,12 +271,12 @@ export class LightStudioBase extends LitElement {
   }
 
   // One command per lamp and moment, however fast a finger moves; the last one always counts.
-  light(id, light, data) {
+  light(id, light, data, wait) {
     this.hold(id, light);
-    this.#queue(id, light, data);
+    this.#queue(id, light, data, wait);
   }
 
-  #queue(id, light, data) {
+  #queue(id, light, data, wait = 0) {
     const [domain] = id.split(".");
     const job = this.sending.get(id) ?? { data: {} };
     const service = light.on === false ? "turn_off" : "turn_on";
@@ -288,7 +292,7 @@ export class LightStudioBase extends LitElement {
     this.sending.set(id, job);
     clearTimeout(job.timer);
     const gap = Math.max(200, this.sending.size * 60);
-    job.timer = setTimeout(job.go, Math.max(0, (job.sent ?? 0) + gap - Date.now()));
+    job.timer = setTimeout(job.go, Math.max(wait, (job.sent ?? 0) + gap - Date.now()));
   }
 
   #compatible(old, data) {
@@ -300,22 +304,120 @@ export class LightStudioBase extends LitElement {
     return { ...next, ...data };
   }
 
+  // Note how lamps shine before a change. One drag of a finger is one step.
+  step(kind, ids) {
+    const last = this.past.at(-1);
+    const now = Date.now();
+    const same = last && last.room === this.room && last.kind === kind && last.drag === this.drag && (this.drag || now - last.at < 1000);
+    const lights = same ? last.lights : {};
+    for (const l of this.here()) if (ids.includes(l.id) && !l.gone) lights[l.id] ??= l;
+    if (same) last.at = now;
+    else if (Object.keys(lights).length) this.past = [...this.past.slice(-29), { room: this.room, kind, drag: this.drag, at: now, lights }];
+  }
+
+  get canUndo() {
+    return this.past.some((x) => x.room === this.room);
+  }
+
+  undo() {
+    const index = this.past.findLastIndex((x) => x.room === this.room);
+    if (index < 0) return;
+    const { lights } = this.past[index];
+    this.past = this.past.filter((_, i) => i !== index);
+    let sent = 0;
+    for (const now of this.here()) {
+      const old = lights[now.id];
+      if (!old || now.gone) continue;
+      // Many commands at once are too much for a bridge.
+      const wait = Math.max(0, sent - 5) * 80;
+      const { on, m, b, h, s, k, fx, seg } = old;
+      const light = { on, m, b, h, s, k, fx, seg };
+      sent += 1;
+      if (!on) {
+        this.light(now.id, light, {}, wait);
+        continue;
+      }
+      const data = {};
+      if (b) data.brightness = Math.max(1, Math.round(b * 2.55));
+      const effect = fx ?? (now.fx && this.#plain(now));
+      if (effect) data.effect = effect;
+      if (!fx && !seg && m === "c" && h !== undefined) data.hs_color = [h, s];
+      if (!fx && m === "w" && k) data.color_temp_kelvin = k;
+      this.light(now.id, light, data, wait);
+      if (seg) sent += this.#paintStrip(now, seg, wait);
+    }
+  }
+
+  #paintStrip(l, seg, wait) {
+    seg.forEach((c, i) => this.#queue(l.segments[i], { on: true }, { hs_color: [Math.round(c.h * 10) / 10, Math.round(c.s * 10) / 10] }, wait));
+    return seg.length;
+  }
+
+  #plain(l) {
+    return l.effects.find((e) => PLAIN.includes(e.toLowerCase()));
+  }
+
+  // Lamps that a random light changes: on the circle for whites only those that shine white.
+  randomLamps() {
+    const white = this.faces().now === "w";
+    return this.here().filter((l) => l.on && !l.gone && (white ? l.temp && (l.m === "w" || this.sel.includes(l.id)) : l.color || l.temp));
+  }
+
+  random() {
+    const lamps = this.randomLamps();
+    const white = this.faces().now === "w";
+    const colors = randomColors(lamps.reduce((n, l) => n + (l.segments.length || 1), 0));
+    this.step({}, lamps.map((l) => l.id));
+    let sent = 0;
+    for (const l of lamps) {
+      const wait = Math.max(0, sent - 5) * 80;
+      const data = l.fx && this.#plain(l) ? { effect: this.#plain(l) } : {};
+      const none = { on: true, fx: undefined, seg: undefined };
+      sent += 1;
+      if (white || !l.color) {
+        const k = whiteAt(Math.random(), l.minK, Math.min(l.maxK, 6500));
+        this.light(l.id, { ...none, m: "w", k }, { ...data, color_temp_kelvin: k }, wait);
+      } else if (l.segments.length) {
+        const seg = colors.splice(0, l.segments.length).map(([h, s]) => ({ h, s }));
+        this.hold(l.id, { ...none, ...seg[0], m: "c", seg });
+        if (data.effect) this.#queue(l.id, { on: true }, data, wait);
+        sent += this.#paintStrip(l, seg, wait);
+      } else {
+        const [h, s] = colors.shift();
+        this.light(l.id, { ...none, m: "c", h, s }, { ...data, hs_color: [h, s] }, wait);
+      }
+    }
+  }
+
+  activate(room, key) {
+    this.step({}, this.lampsIn(room).map((l) => l.id));
+    this.send("activate", { room, key });
+  }
+
+  shuffle() {
+    this.step({}, this.here().map((l) => l.id));
+    this.send("shuffle", { room: this.room });
+  }
+
   setOn(lamps, on) {
+    this.step({}, lamps.map((l) => l.id));
     lamps.filter((l) => !l.gone).forEach((l) => this.light(l.id, { on }, {}));
   }
 
   setBri(l, b) {
     if (!l.dim || l.gone) return;
     const value = Math.max(1, Math.min(100, b));
+    this.step("brightness", [l.id]);
     this.light(l.id, { on: true, b: value }, { brightness: Math.max(1, Math.round(value * 2.55)) });
   }
 
   setColor(ids, h, s) {
     const hue = ((h % 360) + 360) % 360;
     const sat = Math.max(0, Math.min(100, s));
+    this.step("color", ids);
     for (const l of this.here().filter((x) => ids.includes(x.id) && x.color && !x.gone)) {
       const data = { hs_color: [Math.round(hue * 10) / 10, Math.round(sat * 10) / 10] };
-      const plain = l.fx && l.effects.find((e) => PLAIN.includes(e.toLowerCase()));
+      const plain = l.fx && this.#plain(l);
       if (plain) data.effect = plain;
       this.light(l.id, { on: true, m: "c", h: hue, s: sat, fx: undefined, seg: undefined }, data);
     }
@@ -325,6 +427,7 @@ export class LightStudioBase extends LitElement {
   setPart(id, part, h, s) {
     const l = this.here().find((x) => x.id === id);
     if (!l || l.gone) return;
+    this.step(`part ${part}`, [id]);
     const color = { h: ((h % 360) + 360) % 360, s: Math.max(0, Math.min(100, s)) };
     const seg = this.parts(l).map((old, i) => (i === part ? color : old));
     this.hold(id, { on: true, m: "c", h: seg[0].h, s: seg[0].s, fx: undefined, seg });
@@ -334,6 +437,7 @@ export class LightStudioBase extends LitElement {
   setWhite(l, k) {
     if (!l.temp || l.gone) return;
     const kelvin = Math.max(l.minK, Math.min(l.maxK, k));
+    this.step("white", [l.id]);
     this.light(l.id, { on: true, m: "w", k: kelvin, fx: undefined, seg: undefined }, { color_temp_kelvin: kelvin });
   }
 
@@ -437,13 +541,15 @@ export class LightStudioBase extends LitElement {
     return { all, now: all.includes(now) ? now : all[0] };
   }
 
-  // Two small circles to change between colors and whites, only if the lamp has both.
-  faceSwitch() {
+  // Below the circle: colors or whites, if the lamp has both, then undo and random.
+  deck() {
     const { all, now } = this.faces();
-    if (all.length < 2) return nothing;
     const one = (face, label) => html`<button class="face ${face}" aria-pressed=${String(now === face)} aria-label=${label} title=${label}
       @click=${() => this.choose(this.sel, undefined, face)}><i></i></button>`;
-    return html`<div class="faces" role="group" aria-label=${this.T("Farbe oder Weiß", "Color or white")}>${one("c", this.T("Farbe", "Color"))}${one("w", this.T("Weiß", "White"))}</div>`;
+    const tool = (d, label, go, stop) => html`<button class="tool" ?disabled=${stop} aria-label=${label} title=${label} @click=${go}>${icon(d, 22)}</button>`;
+    return html`<div class="deck">${all.length < 2 ? nothing : html`<div class="faces" role="group" aria-label=${this.T("Farbe oder Weiß", "Color or white")}>${one("c", this.T("Farbe", "Color"))}${one("w", this.T("Weiß", "White"))}</div><i class="gap"></i>`}
+      ${tool(BACK, this.T("Rückgängig", "Undo"), () => this.undo(), !this.canUndo)}
+      ${all.length ? tool(DICE, now === "w" ? this.T("Zufällige Weißtöne", "Random whites") : this.T("Zufällige Farben", "Random colors"), () => this.random(), !this.randomLamps().length) : nothing}</div>`;
   }
 
   circle() {
@@ -451,7 +557,7 @@ export class LightStudioBase extends LitElement {
     return now === "w" ? this.whiteWheel() : now ? this.wheel() : nothing;
   }
 
-  // Whites from warm at the bottom to cold at the top, in the range of the chosen lamp.
+  // Whites from warm at the top to cold at the bottom, in the range of the chosen lamp.
   whiteWheel() {
     const able = this.here().filter((l) => l.temp && !l.gone);
     const chosen = able.filter((l) => this.sel.includes(l.id));
@@ -469,7 +575,7 @@ export class LightStudioBase extends LitElement {
     const move = (e) => {
       if (!this.drag) return;
       const box = this.renderRoot.querySelector(".wheel").getBoundingClientRect();
-      set(this.drag, whiteAt(0.5 - ((e.clientY - box.top) / box.height - 0.5) / 0.9, min, max));
+      set(this.drag, whiteAt(0.5 + ((e.clientY - box.top) / box.height - 0.5) / 0.9, min, max));
     };
     const down = (e) => {
       const pin = e.target.closest(".pin");
@@ -482,14 +588,14 @@ export class LightStudioBase extends LitElement {
     };
     const up = () => { this.drag = undefined; };
     const key = (e, ids, at) => {
-      const step = { ArrowUp: 0.04, ArrowRight: 0.04, ArrowDown: -0.04, ArrowLeft: -0.04 }[e.key];
+      const step = { ArrowUp: -0.04, ArrowLeft: -0.04, ArrowDown: 0.04, ArrowRight: 0.04 }[e.key];
       if (!step) return;
       e.preventDefault();
       this.choose(ids, undefined, "w");
       set(ids, whiteAt(at + step, min, max));
     };
     const stops = whites(min, max).map((k) => rgb(...kelvinHs(k)));
-    return html`<div class="wheel white" style=${styleMap({ background: `linear-gradient(0deg,${stops.map((c, i) => `${c} ${5 + (90 * i) / (stops.length - 1)}%`).join(",")})` })}
+    return html`<div class="wheel white" style=${styleMap({ background: `linear-gradient(180deg,${stops.map((c, i) => `${c} ${5 + (90 * i) / (stops.length - 1)}%`).join(",")})` })}
       @pointerdown=${down} @pointermove=${move} @pointerup=${up} @pointercancel=${up}>
       ${groups.map((g) => {
         const [lamp] = g.lamps;
@@ -499,7 +605,7 @@ export class LightStudioBase extends LitElement {
         const other = lamp.m !== "w" || lamp.fx;
         const names = `${g.lamps.map((l) => l.name).join(", ")}, ${other ? words(lamp, this.de) : `${kelvin(lamp)} K`}`;
         return html`<button class="pin ${g.sel ? "sel" : ""} ${other ? "empty" : ""}" data-ids=${ids.join(" ")} aria-label=${names} title=${names}
-          style=${styleMap({ left: "50%", top: `${95 - 90 * at}%`, background: other ? "transparent" : this.paint(lamp) })}
+          style=${styleMap({ left: "50%", top: `${5 + 90 * at}%`, background: other ? "transparent" : this.paint(lamp) })}
           @keydown=${(e) => key(e, ids, at)} @click=${() => this.choose(ids, undefined, "w")}>${ids.length > 1 ? ids.length : ""}</button>`;
       })}
     </div>`;
@@ -589,6 +695,7 @@ export class LightStudioBase extends LitElement {
       ${all.length === 1 && l.effects.length ? html`<label class="line"><span>${this.T("Effekt", "Effect")}</span>
         <select class="field" @change=${(e) => {
           const effect = e.target.value;
+          this.step({}, [l.id]);
           this.light(l.id, { on: true, fx: PLAIN.includes(effect.toLowerCase()) ? undefined : effect }, { effect });
         }}>${[...new Set([l.effects.find((e) => PLAIN.includes(e.toLowerCase())), ...l.effects].filter(Boolean))].map((e) =>
           html`<option value=${e} ?selected=${e === l.fx || (!l.fx && PLAIN.includes(e.toLowerCase()))}>${PLAIN.includes(e.toLowerCase()) ? this.T("Kein Effekt", "No effect") : e}</option>`)}</select></label>` : nothing}
@@ -636,7 +743,7 @@ export class LightStudioBase extends LitElement {
     return html`<div class="own">${scenes.map((s) => {
       const p = this.gallery.byId[s.preset];
       const lights = Object.entries(s.lamps).filter(([id]) => managed.has(id)).map(([, l]) => l);
-      return html`<button aria-pressed=${String(s === current)} @click=${() => this.send("activate", { room, key: `o:${s.id}` })}>
+      return html`<button aria-pressed=${String(s === current)} @click=${() => this.activate(room, `o:${s.id}`)}>
         ${p ? html`<span class="mini" style=${styleMap({ background: art(p).bg })}>${this.picture(p)}</span>` : html`<span class="bars" aria-hidden="true">${this.bars(lights)}</span>`}<span class="strong">${this.de ? breakable(s.name) : s.name}</span>
         ${plain ? nothing : html`<span class="small">${p ? this.T("Galerie", "Gallery") : this.T(`${lights.length} ${lights.length === 1 ? "Lampe" : "Lampen"}`, `${lights.length} ${lights.length === 1 ? "lamp" : "lamps"}`)}</span>`}</button>`;
     })}</div>
@@ -723,7 +830,7 @@ export class LightStudioBase extends LitElement {
     return html`<div class="now"><span class="grow" style="flex-basis: 130px"><span class="strong" style="display: block">${this.presetName(p)}</span>
       <span class="small">${from}${p.day ? this.T(", Verlauf nachempfunden", ", course recreated") : ""}</span></span>
       <span class="dots" aria-hidden="true">${colorsOf(p).map((q) => html`<span style=${styleMap({ background: rgb(...q) })}></span>`)}</span>
-      ${p.colors ? html`<button class="link" @click=${() => this.send("shuffle", { room: this.room })}>${this.T("Farben neu mischen", "Shuffle colors")}</button>` : nothing}${this.starButton(p, 18, "tool")}</div>`;
+      ${p.colors ? html`<button class="link" @click=${() => this.shuffle()}>${this.T("Farben neu mischen", "Shuffle colors")}</button>` : nothing}${this.starButton(p, 18, "tool")}</div>`;
   }
 
   galleryPart() {
@@ -756,7 +863,7 @@ export class LightStudioBase extends LitElement {
   tile(p, on) {
     const a = art(p);
     return html`<div class="slot"><button class="tile" aria-pressed=${String(on)} title=${p.en} style=${styleMap({ background: a.bg })}
-      @click=${() => this.send("activate", { room: this.room, key: `p:${p.id}` })}>
+      @click=${() => this.activate(this.room, `p:${p.id}`)}>
       ${this.picture(p)}
       <b>${this.de ? breakable(p.de) : p.en}</b>${p.day ? html`<em>${this.T("24 Std.", "24 h")}</em>` : nothing}</button>${this.starButton(p, 14, "")}</div>`;
   }

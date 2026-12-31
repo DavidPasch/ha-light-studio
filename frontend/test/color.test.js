@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { art } from "../src/art.js";
-import { answer, closest, duration, fadeStops, hexHs, nearestWhite, suggest, whiteAt, whitePlace } from "../src/color.js";
+import { answer, closest, duration, fadeStops, hexHs, kelvinHs, nearestWhite, randomColors, suggest, whiteAt, whitePlace } from "../src/color.js";
 
 const lamp = { color: true, temp: true, dim: true };
 const red = { on: true, m: "c", h: 0, s: 100, b: 60 };
@@ -52,4 +52,18 @@ test("whites from warm to cold", () => {
   assert.equal(whiteAt(0.5, 2000, 6000), 3000);
   assert.equal(whitePlace(3000, 2000, 6000).toFixed(3), "0.500");
   assert.equal(nearestWhite(blue), 5000);
+});
+
+test("whites go from amber over white to a touch of blue", () => {
+  const [warm, neutral, cold] = [2000, 5100, 6500].map(kelvinHs);
+  assert.ok(warm[0] < 45 && warm[1] > 55);
+  assert.ok(neutral[1] < 4);
+  assert.ok(cold[0] > 180 && cold[1] > 12);
+  for (const k of [1000, 1999, 2203, 20000, 40000]) assert.ok(kelvinHs(k).every(Number.isFinite), k);
+});
+
+test("random colors are strong and valid", () => {
+  const found = randomColors(200);
+  assert.equal(found.length, 200);
+  for (const [h, s] of found) assert.ok(h >= 0 && h <= 360 && s >= 65 && s <= 100);
 });

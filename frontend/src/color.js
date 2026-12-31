@@ -1,8 +1,5 @@
 // Colors, words for light and suggestions for new lamps. No DOM in here, tested with node.
 
-export const kelvinHs = (k) =>
-  k <= 5500 ? [30, ((5500 - k) / 3500) * 68] : [218, Math.min(20, ((k - 5500) / 1000) * 13)];
-
 const channels = (h, s) => {
   const f = (n) => {
     const k = (n + h / 60) % 6;
@@ -19,13 +16,30 @@ export const luminance = ([h, s]) => {
   return c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
 };
 
-export const hexHs = (x) => {
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16) / 255);
+const toHs = (r, g, b) => {
   const max = Math.max(r, g, b);
   const d = max - Math.min(r, g, b);
   let h = 0;
   if (d) h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return [h * 60, max ? (d / max) * 100 : 0];
+};
+
+const channelsOf = (x) => [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16));
+
+export const hexHs = (x) => toHs(...channelsOf(x));
+
+// How whites look on a screen, by mired: amber, straw, cream, pure white and a touch of blue.
+const WHITES = [
+  [500, "f3b45d"], [465, "f5c36e"], [431, "f6ce7b"], [396, "f6da8f"], [362, "f9e3a5"], [327, "fceec1"],
+  [292, "fef7d7"], [258, "fdf9e4"], [223, "fffcf3"], [195, "fffffc"], [175, "f3fbff"], [154, "ccf0fc"], [50, "a9dcfa"],
+].map(([mired, hex]) => [mired, channelsOf(hex)]);
+
+export const kelvinHs = (k) => {
+  const mired = Math.max(50, Math.min(500, 1e6 / k));
+  const i = Math.max(1, WHITES.findIndex(([m]) => m <= mired));
+  const [[from, a], [to, b]] = [WHITES[i - 1], WHITES[i]];
+  const share = (from - mired) / (from - to);
+  return toHs(...a.map((x, n) => x + (b[n] - x) * share));
 };
 
 // Place of a light on the color wheel.
@@ -80,7 +94,7 @@ export const whiteAt = (share, min, max) => {
   return Math.round(1 / (1 / min + (1 / max - 1 / min) * at));
 };
 export const whitePlace = (k, min, max) => (max > min ? (1 / k - 1 / min) / (1 / max - 1 / min) : 0.5);
-export const whites = (min, max) => Array.from({ length: 9 }, (_, i) => whiteAt(i / 8, min, max));
+export const whites = (min, max) => Array.from({ length: 25 }, (_, i) => whiteAt(i / 24, min, max));
 
 // Lights a new lamp could get in a scene: the colors of the scene, the rarest one first.
 export const suggest = (lights, lamp) => {
@@ -135,4 +149,16 @@ export const duration = (s, de) => {
   const n = (x) => String(Math.round(x * 10) / 10).replace(".", de ? "," : ".");
   if (s < 120 && s !== 60) return s === 1 ? (de ? "1 Sekunde" : "1 second") : `${n(s)} ${de ? "Sekunden" : "seconds"}`;
   return s === 60 ? (de ? "1 Minute" : "1 minute") : `${n(s / 60)} ${de ? "Minuten" : "minutes"}`;
+};
+
+// Colors that go together: a few hues at fixed distances, each a little off.
+const HARMONY = [[0, 28, 56], [0, 35, 180], [0, 120, 240], [0, 50, 210, 260], [0, 330, 160]];
+export const randomColors = (count, random = Math.random) => {
+  const start = random() * 360;
+  const hues = HARMONY[Math.floor(random() * HARMONY.length)];
+  const first = Math.floor(random() * hues.length);
+  return Array.from({ length: count }, (_, i) => {
+    const hue = start + hues[(first + i) % hues.length] + random() * 20 - 10;
+    return [Math.round(((hue + 360) % 360) * 10) / 10, Math.round(65 + random() * 35)];
+  });
 };

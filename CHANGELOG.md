@@ -3,13 +3,16 @@
 ## 0.5.0 (2026-12-31)
 
 ### Added
-- Circle for whites from warm to cold, in the range of the lamp. Lamps without colors show it instead of the color wheel
+- Circle for whites, warm at the top and cold at the bottom, in the range of the lamp. Lamps without colors show it instead of the color wheel
+- **Undo** below the circle takes back color, white, brightness, on and off, and scenes, step by step for each room
+- **Random** gives the lamps that are on colors that go together, or random whites on the circle for whites
 - Two small round symbols to change between colors and whites for lamps that have both. The lamp only changes once you choose something
 - "Fade in small steps" is also there for lamps with adjustable white, and their white now fades along with the brightness
 - Category for the Marketplace
 
 ### Changed
 - The circle for whites replaces the slider for whites
+- Whites have more natural colors on the screen, from amber over cream to a touch of blue
 - "Add lamp" also counts new lamps with adjustable white
 
 ## 0.4.1 (2026-12-30)
