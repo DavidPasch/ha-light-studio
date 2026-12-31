@@ -16,7 +16,7 @@ Light scenes for every color lamp in Home Assistant, whatever its brand. Lamps w
 
 ![Light Studio on a phone: light, scenes and lamps](docs/phone.png)
 
-The pictures show example lamps. The interface is available in English and German and follows the language of Home Assistant. Changes in each version are listed in the [changelog](CHANGELOG.md).
+The pictures show example lamps. The interface is available in English and German and follows the language you use in Home Assistant. Changes in each version are listed in the [changelog](CHANGELOG.md).
 
 <!-- ha-marketplace:exclude-start -->
 ## Installation
@@ -90,6 +90,8 @@ data:
 pip install -r requirements_test.txt && pytest
 cd frontend && npm ci && npm test && npm run build
 ```
+
+Texts of the page are in `frontend/src/lang`, texts of the integration in `custom_components/light_studio/translations`.
 <!-- ha-marketplace:exclude-end -->
 
 ## License

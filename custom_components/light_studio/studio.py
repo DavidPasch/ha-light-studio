@@ -49,6 +49,7 @@ from homeassistant.helpers.target import (
     TargetSelection,
     async_extract_referenced_entity_ids,
 )
+from homeassistant.helpers.translation import async_get_cached_translations
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -374,11 +375,11 @@ class Studio:
 
     def room_name(self, room: str) -> str:
         """Return the name of a room as people know it."""
-        german = self.hass.config.language.startswith("de")
-        if room == ROOM_HOME:
-            return "Ganzes Haus" if german else "Whole home"
-        if room == ROOM_NONE:
-            return "Ohne Raum" if german else "No room"
+        if room in (ROOM_HOME, ROOM_NONE):
+            names = async_get_cached_translations(
+                self.hass, self.hass.config.language, "selector", DOMAIN
+            )
+            return names.get(f"component.{DOMAIN}.selector.room.options.{room}", room)
         area = ar.async_get(self.hass).async_get_area(room)
         return area.name if area else room
 
@@ -581,10 +582,9 @@ class Studio:
         for scene in self.scenes:
             if scene["room"] == room and scene.get("preset") == preset_id:
                 return scene
-        german = self.hass.config.language.startswith("de")
         scene = {
             "id": uuid.uuid4().hex,
-            "name": preset.titles["de" if german else "en"],
+            "name": preset.title(self.hass.config.language),
             "room": room,
             "preset": preset_id,
             "lamps": {},

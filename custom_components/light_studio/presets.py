@@ -14,6 +14,7 @@ from .lamp import Caps, Light, point
 
 PRESETS_FILE = Path(__file__).parent / "presets.json"
 WARM_WHITE = 2700
+LANGUAGES = ("en", "de")  # each scene and group has a name in all of them
 
 
 @dataclass(frozen=True)
@@ -30,9 +31,12 @@ class Preset:
     """A scene of the gallery."""
 
     id: str
-    names: tuple[str, ...]
-    titles: dict[str, str]
+    names: dict[str, str]
     looks: tuple[tuple[int, Look], ...]
+
+    def title(self, language: str) -> str:
+        """Return the name in a language such as de or de-AT, else in English."""
+        return self.names.get(language.split("-")[0], self.names["en"])
 
     def look(self, hour: int) -> Look:
         """Return the look for an hour."""
@@ -52,12 +56,12 @@ class Gallery:
     presets: dict[str, Preset] = field(default_factory=dict)
 
     def find(self, name: str) -> Preset | None:
-        """Find a preset by id or by its German or English name."""
+        """Find a preset by id or by its name in any language."""
         if preset := self.presets.get(name):
             return preset
         wanted = name.strip().casefold()
         for preset in self.presets.values():
-            if wanted in preset.names:
+            if wanted in map(str.casefold, preset.names.values()):
                 return preset
         return None
 
@@ -89,8 +93,7 @@ def load_gallery() -> Gallery:
         steps = item.get("day") or [{"hour": 0, **item}]
         gallery.presets[item["id"]] = Preset(
             id=item["id"],
-            names=(item["de"].casefold(), item["en"].casefold()),
-            titles={"de": item["de"], "en": item["en"]},
+            names={language: item[language] for language in LANGUAGES},
             looks=tuple((step["hour"], _look(step)) for step in steps),
         )
     return gallery

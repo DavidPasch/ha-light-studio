@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.helpers.typing import ConfigType
 
 from .const import CONF_LAMPS, DOMAIN, VERSION
@@ -49,6 +50,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: LightStudioConfigEntry) -> bool:
     """Set up Light Studio."""
     gallery = await hass.async_add_executor_job(load_gallery)
+    # Names of rooms need the translations, from here on they are in the cache.
+    await async_get_translations(hass, hass.config.language, "selector", [DOMAIN])
     studio = Studio(hass, gallery)
     await studio.async_load(entry.data.get(CONF_LAMPS, []))
     entry.runtime_data = studio

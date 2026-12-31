@@ -31,6 +31,18 @@
     },
     "not_loaded": {
       "message": "Light Studio is not loaded."
+    },
+    "lamp_unknown": {
+      "message": "“{lamp}” is not in Light Studio."
+    },
+    "lamp_missing": {
+      "message": "“{lamp}” does not exist in Home Assistant."
+    },
+    "lamp_known": {
+      "message": "“{lamp}” is already in Light Studio."
+    },
+    "lamp_unsuitable": {
+      "message": "“{lamp}” cannot replace the lamp."
     }
   },
   "services": {
@@ -128,6 +140,14 @@
           "name": "Whole home",
           "description": "All lamps in Light Studio, instead of a room."
         }
+      }
+    }
+  },
+  "selector": {
+    "room": {
+      "options": {
+        "home": "Whole home",
+        "none": "No room"
       }
     }
   }

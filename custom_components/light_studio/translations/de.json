@@ -31,6 +31,18 @@
     },
     "not_loaded": {
       "message": "Light Studio ist nicht geladen."
+    },
+    "lamp_unknown": {
+      "message": "„{lamp}“ ist nicht im Light Studio."
+    },
+    "lamp_missing": {
+      "message": "„{lamp}“ gibt es in Home Assistant nicht."
+    },
+    "lamp_known": {
+      "message": "„{lamp}“ ist schon im Light Studio."
+    },
+    "lamp_unsuitable": {
+      "message": "„{lamp}“ kann die Lampe nicht ersetzen."
     }
   },
   "services": {
@@ -128,6 +140,14 @@
           "name": "Ganzes Haus",
           "description": "Alle Lampen im Light Studio, statt eines Raums."
         }
+      }
+    }
+  },
+  "selector": {
+    "room": {
+      "options": {
+        "home": "Ganzes Haus",
+        "none": "Ohne Raum"
       }
     }
   }

@@ -11,6 +11,8 @@
 - Category for the Marketplace
 
 ### Changed
+- All texts are in language files now, English and German so far. The page follows the language of the person who is signed in, also for numbers
+- Errors show in the language of the person instead of in English, and so do the names of the scenes when you hover over them
 - The circle for whites replaces the slider for whites
 - Whites have more natural colors on the screen, from amber over cream to a touch of blue
 - "Add lamp" also counts new lamps with adjustable white

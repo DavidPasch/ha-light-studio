@@ -40,9 +40,17 @@ type Handler = Callable[
 ]
 
 
+def _refuse(key: str, lamp: str) -> HomeAssistantError:
+    return HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key=key,
+        translation_placeholders={"lamp": lamp},
+    )
+
+
 def _known(studio: Studio, lamp: str) -> None:
     if lamp not in studio.lamps:
-        raise HomeAssistantError(f"{lamp} is not in Light Studio")
+        raise _refuse("lamp_unknown", lamp)
 
 
 async def _allow(studio: Studio, conn: ActiveConnection, room: str) -> None:
@@ -100,9 +108,9 @@ async def _scene_delete(hass, studio, conn, msg):  # type: ignore[no-untyped-def
 
 async def _lamp_add(hass, studio, conn, msg):  # type: ignore[no-untyped-def]
     if hass.states.get(msg["lamp"]) is None:
-        raise HomeAssistantError(f"{msg['lamp']} does not exist")
+        raise _refuse("lamp_missing", msg["lamp"])
     if msg["lamp"] in studio.lamps:
-        raise HomeAssistantError(f"{msg['lamp']} is already in Light Studio")
+        raise _refuse("lamp_known", msg["lamp"])
     token = studio.add_lamp(
         msg["lamp"], msg.get("name"), msg.get("room"), msg["lights"]
     )
@@ -119,7 +127,7 @@ async def _lamp_update(hass, studio, conn, msg):  # type: ignore[no-untyped-def]
 async def _lamp_replace(hass, studio, conn, msg):  # type: ignore[no-untyped-def]
     _known(studio, msg["lamp"])
     if hass.states.get(msg["new"]) is None or msg["new"] in studio.lamps:
-        raise HomeAssistantError(f"{msg['new']} cannot take the place")
+        raise _refuse("lamp_unsuitable", msg["new"])
     return {"undo": studio.replace_lamp(msg["lamp"], msg["new"])}
 
 

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { art } from "../src/art.js";
 import { answer, closest, duration, fadeStops, hexHs, kelvinHs, nearestWhite, randomColors, suggest, whiteAt, whitePlace } from "../src/color.js";
+import { translator } from "../src/lang.js";
 
 const lamp = { color: true, temp: true, dim: true };
 const red = { on: true, m: "c", h: 0, s: 100, b: 60 };
@@ -35,9 +36,9 @@ test("a fade is never longer than the interval", () => {
 });
 
 test("durations in words", () => {
-  assert.equal(duration(0.5, true), "0,5 Sekunden");
-  assert.equal(duration(60, true), "1 Minute");
-  assert.equal(duration(300, false), "5 minutes");
+  assert.equal(duration(0.5, translator("de")), "0,5 Sekunden");
+  assert.equal(duration(60, translator("de")), "1 Minute");
+  assert.equal(duration(300, translator("en")), "5 minutes");
 });
 
 test("every scene has a picture", () => {

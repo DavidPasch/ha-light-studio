@@ -59,29 +59,28 @@ export const near = (a, b) => gap(a, b) < 13;
 export const mixed = (parts) => parts.some((p) => gap([p.h, p.s], [parts[0].h, parts[0].s]) > 3);
 
 const NAMES = [
-  [15, "Rot", "Red"],
-  [40, "Orange", "Orange"],
-  [68, "Gelb", "Yellow"],
-  [160, "Grün", "Green"],
-  [195, "Türkis", "Turquoise"],
-  [255, "Blau", "Blue"],
-  [290, "Violett", "Purple"],
-  [338, "Pink", "Pink"],
-  [361, "Rot", "Red"],
+  [15, "red"],
+  [40, "orange"],
+  [68, "yellow"],
+  [160, "green"],
+  [195, "turquoise"],
+  [255, "blue"],
+  [290, "purple"],
+  [338, "pink"],
+  [361, "red"],
 ];
 
-export const words = (l, de) => {
-  if (!l.on) return de ? "Aus" : "Off";
-  if (l.m === "s") return de ? "An" : "On";
-  const white = de ? "Weiß" : "White";
+export const words = (l, t) => {
+  if (!l.on) return t("off");
+  if (l.m === "s") return t("on");
   const what = l.fx
-    ? `${de ? "Effekt" : "Effect"} ${l.fx}`
+    ? t("effect_named", { name: l.fx })
     : l.seg
-      ? de ? "Verlauf" : "Gradient"
-    : l.m === "w"
-      ? l.k ? `${l.k} K` : white
-      : (l.s ?? 0) < 12 ? white : NAMES.find((n) => l.h < n[0])[de ? 1 : 2];
-  return l.b ? `${what}, ${Math.round(l.b)} %` : what;
+      ? t("gradient")
+      : l.m === "w"
+        ? l.k ? `${l.k} K` : t("white")
+        : t((l.s ?? 0) < 12 ? "white" : NAMES.find((n) => l.h < n[0])[1]);
+  return l.b ? `${what}, ${t.percent(Math.round(l.b))}` : what;
 };
 
 const closestWhite = ([h, s]) => (s < 15 ? 4000 : h < 70 || h > 330 ? 2300 : 5000);
@@ -145,11 +144,8 @@ export const fadeStops = (interval) => [...FADES.filter((x) => x < interval), in
 export const closest = (stops, value) =>
   stops.reduce((best, x, i) => (Math.abs(x - value) < Math.abs(stops[best] - value) ? i : best), 0);
 
-export const duration = (s, de) => {
-  const n = (x) => String(Math.round(x * 10) / 10).replace(".", de ? "," : ".");
-  if (s < 120 && s !== 60) return s === 1 ? (de ? "1 Sekunde" : "1 second") : `${n(s)} ${de ? "Sekunden" : "seconds"}`;
-  return s === 60 ? (de ? "1 Minute" : "1 minute") : `${n(s / 60)} ${de ? "Minuten" : "minutes"}`;
-};
+export const duration = (s, t) =>
+  s < 120 && s !== 60 ? t("seconds", { count: Math.round(s * 10) / 10 }) : t("minutes", { count: Math.round(s / 6) / 10 });
 
 // Colors that go together: a few hues at fixed distances, each a little off.
 const HARMONY = [[0, 28, 56], [0, 35, 180], [0, 120, 240], [0, 50, 210, 260], [0, 330, 160]];
