@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { art } from "../src/art.js";
-import { answer, closest, duration, fadeStops, hexHs, suggest } from "../src/color.js";
+import { answer, closest, duration, fadeStops, hexHs, nearestWhite, suggest, whiteAt, whitePlace } from "../src/color.js";
 
 const lamp = { color: true, temp: true, dim: true };
 const red = { on: true, m: "c", h: 0, s: 100, b: 60 };
@@ -44,4 +44,12 @@ test("every scene has a picture", () => {
   const { presets } = JSON.parse(readFileSync(new URL("../../custom_components/light_studio/presets.json", import.meta.url)));
   for (const p of presets) assert.doesNotMatch(JSON.stringify(art(p)), /NaN|undefined/, p.id);
   assert.deepEqual(hexHs("ff0000"), [0, 100]);
+});
+
+test("whites from warm to cold", () => {
+  assert.equal(whiteAt(0, 2202, 4000), 2202);
+  assert.equal(whiteAt(2, 2202, 4000), 4000);
+  assert.equal(whiteAt(0.5, 2000, 6000), 3000);
+  assert.equal(whitePlace(3000, 2000, 6000).toFixed(3), "0.500");
+  assert.equal(nearestWhite(blue), 5000);
 });

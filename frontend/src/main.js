@@ -69,7 +69,7 @@ class LightStudioPanel extends LightStudioBase {
       ${this.roomHead()}
       <div class="cols">
         ${show("light") || show("lamps") ? html`<div class="left">
-          ${show("light") ? this.part_(this.T("Farbe und Licht", "Color and light"), nothing, html`${this.wheel()}${this.chosen()}`, "") : nothing}
+          ${show("light") ? this.part_(this.T("Farbe und Licht", "Color and light"), this.faceSwitch(), html`${this.circle()}${this.chosen()}`, "") : nothing}
           ${show("lamps") ? this.lampList() : nothing}</div>` : nothing}
         ${show("scenes") ? html`<div class="right">${this.ownScenes()}${this.wander()}${this.galleryPart()}</div>` : nothing}
       </div>
@@ -87,7 +87,7 @@ class LightStudioPanel extends LightStudioBase {
 
   addButton(look = "link") {
     if (!this.hass.user?.is_admin) return nothing;
-    const found = this.others("light").filter((l) => l.color).length;
+    const found = this.others("light").filter((l) => l.color || l.temp).length;
     return html`<button class=${look} @click=${() => { this.dlg = { kind: "pick" }; }}>${this.T("Lampe hinzufügen", "Add lamp")}${found ? ` (${found})` : ""}</button>`;
   }
 

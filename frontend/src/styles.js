@@ -93,6 +93,15 @@ export const styles = css`
   .pin.sel { width: 28px; height: 28px; z-index: 3; box-shadow: 0 0 0 1.5px #0c0d11, 0 2px 6px rgba(0, 0, 0, 0.4); }
   .pin.sec { z-index: 2; }
   .pin::after { content: ""; position: absolute; inset: -11px; border-radius: 50%; }
+  .pin.empty { border-style: dashed; }
+  .wheel.white { box-shadow: inset 0 0 0 1px var(--hair); }
+  .wheel.white .pin { border-color: #fff; }
+  .faces { display: flex; }
+  .face { display: grid; place-items: center; width: var(--hit); height: var(--hit); padding: 0; border-radius: 50%; }
+  .face i { display: block; width: 20px; height: 20px; border-radius: 50%; }
+  .face.c i { background: radial-gradient(closest-side, #fff 0%, rgba(255, 255, 255, 0) 90%), conic-gradient(#ff2a2a, #ffe52a, #2aff4d, #2affff, #2a4dff, #ff2aff, #ff2a2a); }
+  .face.w i { background: linear-gradient(0deg, #ffb56b, #fff 60%, #d5e2ff); box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.35); }
+  .face[aria-pressed="true"] i { outline: 2px solid var(--accent); outline-offset: 2px; }
   .chosen { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
   .chosen label { font-size: 13px; }
   .chosen label > span:first-child { flex: none; width: 66px; color: var(--soft); }

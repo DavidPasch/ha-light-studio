@@ -1,12 +1,13 @@
 # Light Studio
 
-Light scenes for every color lamp in Home Assistant, whatever its brand.
+Light scenes for every color lamp in Home Assistant, whatever its brand. Lamps with adjustable white and dimmable lamps join in.
 
 ![Light Studio on the desktop: color wheel with the segments of a light strip, favorites and scene gallery](docs/desktop-dark.png)
 
 - **Gallery** with 182 scenes in 26 groups, among them winter, Halloween and celebrations through the year. 36 are made for Light Studio
 - **Favorites for each room:** save what the lamps are showing, or give a gallery scene a star
 - **Gradient light strips:** each segment has its own color, in scenes, while colors wander and on the color wheel
+- **Colors and whites:** the color wheel for color lamps, a circle from warm to cold for lamps with adjustable white. Lamps with both have two small symbols to change between them
 - **Wandering colors:** you set how often they change (2 seconds to 10 minutes) and how long they fade into each other. This runs in Home Assistant and goes on when the app is closed
 - **Add, replace and remove lamps:** new lamps are offered a fitting color for each existing scene
 - A page in the sidebar and a **dashboard card**, both in your active theme, on phones too
@@ -19,7 +20,7 @@ The pictures show example lamps. The interface is available in English and Germa
 <!-- ha-marketplace:exclude-start -->
 ## Installation
 
-1. [Open Light Studio in the Marketplace](https://my.home-assistant.io/redirect/hacs_repository/?owner=DavidPasch&repository=ha-light-studio&category=integration) of your Home Assistant and download it. You can also choose "Add from link" there and enter the address of this repository. Without the Marketplace, copy the folder `custom_components/light_studio` to `config/custom_components/`.
+1. Search for **Light Studio** in the Marketplace of Home Assistant (Settings > Marketplace), or [open it there](https://my.home-assistant.io/redirect/hacs_repository/?owner=DavidPasch&repository=ha-light-studio&category=integration), and download it. Without the Marketplace, copy the folder `custom_components/light_studio` to `config/custom_components/`.
 2. Restart Home Assistant.
 <!-- ha-marketplace:exclude-end -->
 

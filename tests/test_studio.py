@@ -395,6 +395,12 @@ def test_mix_goes_across_the_wheel() -> None:
     assert mix(red, yellow, 1) == yellow
 
 
+def test_mix_of_whites() -> None:
+    warm, cold = ({"on": True, "m": "w", "k": k, "b": 50} for k in (2000, 6000))
+    assert mix(warm, cold, 0.5)["k"] == 3000
+    assert mix(warm, cold, 1)["k"] == 6000
+
+
 def test_mix_of_a_strip() -> None:
     red = {"m": "c", "h": 0, "s": 100}
     end = {**red, "seg": [{"h": 0, "s": 100}, {"h": 60, "s": 100}]}

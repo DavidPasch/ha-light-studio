@@ -72,6 +72,16 @@ export const words = (l, de) => {
 
 const closestWhite = ([h, s]) => (s < 15 ? 4000 : h < 70 || h > 330 ? 2300 : 5000);
 
+export const nearestWhite = (l) => (l.m === "c" && l.h !== undefined ? closestWhite([l.h, l.s]) : l.k || 2700);
+
+// Whites between warm (0) and cold (1) in mired, there equal steps look equal.
+export const whiteAt = (share, min, max) => {
+  const at = Math.max(0, Math.min(1, share));
+  return Math.round(1 / (1 / min + (1 / max - 1 / min) * at));
+};
+export const whitePlace = (k, min, max) => (max > min ? (1 / k - 1 / min) / (1 / max - 1 / min) : 0.5);
+export const whites = (min, max) => Array.from({ length: 9 }, (_, i) => whiteAt(i / 8, min, max));
+
 // Lights a new lamp could get in a scene: the colors of the scene, the rarest one first.
 export const suggest = (lights, lamp) => {
   const lit = lights.filter((d) => d.on && d.m !== "s" && !d.fx)

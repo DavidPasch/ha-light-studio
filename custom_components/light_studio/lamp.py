@@ -218,6 +218,10 @@ def mix(start: Mapping[str, Any], end: Mapping[str, Any], share: float) -> Light
         light["seg"] = [
             point(mix({"m": "c", **a}, {"m": "c", **b}, share)) for a, b in pairs
         ]
+    if start.get("m") == end.get("m") == "w" and start.get("k") and end.get("k"):
+        # In mired, there equal steps look equal.
+        mired = 1 / start["k"] + (1 / end["k"] - 1 / start["k"]) * share
+        light["k"] = round(1 / mired)
     first, last = _wheel(start), _wheel(end)
     if first and last:
         x, y = (a + (b - a) * share for a, b in zip(first, last, strict=True))
